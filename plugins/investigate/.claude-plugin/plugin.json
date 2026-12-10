@@ -1,0 +1,35 @@
+{
+  "name": "investigate",
+  "version": "1.1.0-preview.1",
+  "description": "Research skill for investigating, fact-checking, comparing and explaining topics with several sources, current facts and community opinion.",
+  "userConfig": {
+    "exa_api_key": {
+      "type": "string",
+      "title": "Exa API key",
+      "description": "Optional. Exa search works without a key but has a rate limit. A free key from dashboard.exa.ai raises it.",
+      "default": "",
+      "sensitive": true
+    }
+  },
+  "license": "MIT",
+  "network": {
+    "hosts": [
+      "r.jina.ai",
+      "web.archive.org",
+      "hn.algolia.com",
+      "news.ycombinator.com",
+      "arctic-shift.photon-reddit.com",
+      "api.github.com",
+      "context7.com",
+      "pypistats.org",
+      "mcp.exa.ai",
+      "mcp.deepwiki.com"
+    ]
+  },
+  "author": {
+    "name": "ediziks",
+    "url": "https://github.com/ediziks"
+  },
+  "privacyPolicyUrl": "https://github.com/ediziks/investigate/blob/main/PRIVACY.md",
+  "displayName": "Investigate"
+}

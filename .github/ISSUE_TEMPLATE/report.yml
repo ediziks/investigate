@@ -1,0 +1,27 @@
+name: Report from /investigate
+description: A report built by /investigate:investigate report. Issues are public.
+title: "Report from /investigate"
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What went wrong?
+      options:
+        - A page could not be read
+        - A route is broken
+        - A wrong fact in an answer
+        - Something was missing
+        - Other
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Filled in by the report link. Delete any line you do not want to share.
+      render: text
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: What happened? Do not paste private questions; this issue is public.
+    validations:
+      required: false
