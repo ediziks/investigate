@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 
 REPORT_REPO = "ediziks/investigate"  # set at publish time to "owner/name"; without a slash there is no link
-MAX_LINK = 6000  # GUESS: GitHub answers 414 for a too-long address and documents no number; a longer report goes in the saved file instead
+MAX_LINK = 6000  # MEASURED 2026-12-10 against the public repo, not logged in: 6,000 characters accepted, 7,000 and 8,000 gave HTTP 500, 9,000 gave 414; a longer report goes in the saved file instead
 TEMPLATE = "report.yml"
 TITLE = "Report from /investigate"
 OUT_FILE = "investigate-report.md"

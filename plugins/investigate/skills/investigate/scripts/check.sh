@@ -70,12 +70,14 @@ else add yt-dlp missing "YouTube search and subtitles" "uv tool install yt-dlp"
 fi
 
 probe() { # item url marker detail
-  if has curl && curl -s -m 25 "$2" 2>/dev/null | grep -q -- "$3"; then add "$1" ok "$4" ""
+  if has curl && curl -s -m 25 "$2" 2>/dev/null | grep -qE -- "$3"; then add "$1" ok "$4" ""
   else add "$1" failed "$4: no content (network down or service blocked)" "check the network; retry later"
   fi
 }
-probe jina "https://r.jina.ai/https://example.com" "Example Domain" "Jina page reader"
-probe arctic-shift "https://arctic-shift.photon-reddit.com/api/comments/tree?link_id=1hrowz0&limit=3" '"body"' "Reddit comment reader (may degrade after Reddit's 2026-10-31 API change)"
+# The reading service sometimes blocks anonymous reads of the probe page for a while ("AbuseAlleviationError", seen
+# 2026-12-10): that reply still shows the service is reachable, so it counts as ok.
+probe jina "https://r.jina.ai/https://example.com" "Example Domain|AbuseAlleviationError" "Jina page reader"
+probe arctic-shift "https://arctic-shift.photon-reddit.com/api/comments/tree?link_id=1hrowz0&limit=3" '"body"' "Reddit archive: threads and comments, no login"
 
 if has curl && curl -s -m 25 -X POST "https://mcp.exa.ai/mcp" -H 'Content-Type: application/json' \
    -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' 2>/dev/null | grep -q web_search_exa; then

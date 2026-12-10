@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0-preview.2 (2026-12-11)
+
+- The tool check no longer reports the reading service as failed when the service only blocks its test page for a while.
+- The comment on the report link's length limit now records the measurement behind it.
+
 ## 1.1.0-preview.1 (2026-12-10)
 
 First public release, as a preview.

@@ -1,6 +1,6 @@
 {
   "name": "investigate",
-  "version": "1.1.0-preview.1",
+  "version": "1.1.0-preview.2",
   "description": "Research skill for investigating, fact-checking, comparing and explaining topics with several sources, current facts and community opinion.",
   "userConfig": {
     "exa_api_key": {
