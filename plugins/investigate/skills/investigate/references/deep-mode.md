@@ -6,7 +6,7 @@ Deep mode is for questions where quality matters most. Aim for the most complete
 
 If the user started with `/investigate:investigate deep`, that is the OK. Don't ask again.
 
-If you have no tool for asking the user, nobody can answer in this run (SKILL.md, Rules). Then do not ask and do not run Deep mode: run a normal investigation now and say in one line that a deep run needs the user's yes.
+If the user did not start with `/investigate:investigate deep` and you have no tool for asking the user, nobody can give the OK in this run (SKILL.md, Rules). Then do not ask and do not run Deep mode: run a normal investigation now and say in one line that a deep run needs the user's yes.
 
 ## 1. Split into angles
 

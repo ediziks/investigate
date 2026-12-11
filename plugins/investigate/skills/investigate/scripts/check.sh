@@ -41,17 +41,12 @@ if has python3; then
   elif [ -n "$newer" ]; then
     add reader ok "page reader: python3 is $pyv, the reader hands over to $newer by itself" ""
   else
-    add reader failed "page reader needs Python 3.11 or newer; python3 is ${pyv:-unknown}. Pages are read with the fallback route until then" "$(pkg python3) (or: uv python install 3.12), then make sure python3 on PATH is the new one"
+    add reader failed "page reader needs Python 3.11 or newer; python3 is ${pyv:-unknown}. Pages are read with the fallback route until then" "$(pkg python3), then make sure python3 on PATH is the new one"
   fi
 fi
 
 if has pdftotext; then add pdftotext ok "PDF pages can be read" ""
 else add pdftotext missing "needed to read PDF pages; without it a PDF is reported as not read" "$(pkg poppler) (on apt and dnf the package is poppler-utils)"
-fi
-
-if has uv && has uvx; then add uv ok "$(uv --version 2>/dev/null)" ""
-elif [ $pm = brew ]; then add uv missing "needed for the yfinance route" "brew install uv"
-else add uv missing "needed for the yfinance route" "curl -LsSf https://astral.sh/uv/install.sh | sh (official installer, installs for this user only)"
 fi
 
 if has gh; then
@@ -66,7 +61,7 @@ fi
 
 if has yt-dlp; then add yt-dlp ok "$(command -v yt-dlp)" ""
 elif [ $pm = brew ]; then add yt-dlp missing "YouTube search and subtitles" "brew install yt-dlp"
-else add yt-dlp missing "YouTube search and subtitles" "uv tool install yt-dlp"
+else add yt-dlp missing "YouTube search and subtitles" "see https://github.com/yt-dlp/yt-dlp#installation (for example: python3 -m pip install --user yt-dlp)"
 fi
 
 probe() { # item url marker detail

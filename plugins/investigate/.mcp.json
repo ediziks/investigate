@@ -7,13 +7,6 @@
     "deepwiki": {
       "type": "http",
       "url": "https://mcp.deepwiki.com/mcp"
-    },
-    "yfinance": {
-      "type": "stdio",
-      "command": "uvx",
-      "args": [
-        "yfmcp@0.14.0"
-      ]
     }
   }
 }

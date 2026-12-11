@@ -30,7 +30,7 @@ MAX_LINK = 6000  # MEASURED 2026-12-10 against the public repo, not logged in: 6
 TEMPLATE = "report.yml"
 TITLE = "Report from /investigate"
 OUT_FILE = "investigate-report.md"
-TOOLS = ("curl", "pdftotext", "gh", "uv", "yt-dlp", "mcporter")
+TOOLS = ("curl", "pdftotext", "gh", "yt-dlp", "mcporter")
 FIRST_LINE = ("Nothing has been sent. A GitHub issue is public: read this report before you submit it, "
               "and delete anything you do not want to share.")
 

@@ -37,21 +37,21 @@ Ask the user a question only when the answer would change what you research. Oth
 Read the request for signals. The user's words decide.
 - **Time pressure** (quick, short, a meeting, a deadline): get the best source for every part, then write the Brief from answer-types.md and offer the rest. Don't keep gathering unasked.
 - **Explanation** ("explain", "how does X work", "I want to understand"): confirm the mechanism in the official source and check each premise, then put the effort into clarity.
-- **Deep** (deep, thorough, everything, full report, or `/investigate:investigate deep`): read deep-mode.md. Before starting subagents, ask the user once, and only through your tool for asking the user (AskUserQuestion in Claude Code), never as the text of your reply. If you have no such tool, nobody can answer: do not ask, run a normal investigation now, and say in one line that a deep run needs the user's yes.
+- **Deep** (deep, thorough, everything, full report, or `/investigate:investigate deep`): read deep-mode.md. Before starting subagents, ask the user once, and only through your tool for asking the user (AskUserQuestion in Claude Code), never as the text of your reply. If the user typed `/investigate:investigate deep`, that is the yes: do not ask. Otherwise, if you have no such tool, nobody can answer: do not ask, run a normal investigation now, and say in one line that a deep run needs the user's yes.
 - **Anything else**: gather until each part of the answer is settled, including the strongest counter-evidence.
 
-`/investigate quick` and `/investigate deep` override these signals.
+`/investigate:investigate quick` and `/investigate:investigate deep` override these signals.
 
 Before each search or page read, name what it would change in the answer: the part it answers or the claim it checks. If you can't name one, stop gathering and write.
 
 ## 3. Gather
 
 - Go where each part's best evidence lives:
-  - experiences and opinions: first-hand threads and write-ups. When a part asks what people experience or think, search the community routes in sources.md that fit the topic (Reddit, HN, X, the project's issue tracker) before you stop. Reddit needs no login: find and read threads through the Arctic Shift archive, as the Reddit row in sources.md shows. A vendor post or a roundup is not a community source.
+  - experiences and opinions: first-hand threads and write-ups. When a part asks what people experience or think, search the community routes in sources.md that fit the topic (Reddit, HN, the project's issue tracker) before you stop. Reddit needs no login: find and read threads through the Arctic Shift archive, as the Reddit row in sources.md shows. A vendor post or a roundup is not a community source.
   - problems and risks: the project's issue tracker, release notes (breaking changes), and critical write-ups, not only forums
   - numbers: the primary document (filing, dataset, official page). For an official statistic (inflation, jobs, GDP), that is the latest release of the agency that publishes it; minutes, speeches and articles that quote a figure may carry an estimate or an older value
   - how something works: the official docs, then the user's own data if they allow it
-- Use the specialized route from sources.md before general web search. If a route fails, use its fallback and note the failure for the Routes line. If a route is missing or limited on this setup (Exa's keyless rate limit, `gh` not logged in, `uv` missing so yfinance does not start, `yt-dlp` missing for YouTube), also tell the user what the tool adds and that `/investigate:investigate setup` sets it up, in one line after the closing offer, only when the missing route limited this answer, and never inside How sure or the Routes line (the Routes line only names the failure, for example "Exa: rate limit"). When your memory holds route notes newer than the date in sources.md, follow the memory.
+- Use the specialized route from sources.md before general web search. If a route fails, use its fallback and note the failure for the Routes line. If a route is missing or limited on this setup (Exa's keyless rate limit, `gh` not logged in, `yt-dlp` missing for YouTube), also tell the user what the tool adds and that `/investigate:investigate setup` sets it up, in one line at the very end of the answer, only when the missing route limited this answer, and never inside How sure or the Routes line (the Routes line only names the failure, for example "Exa: rate limit"). When your memory holds route notes newer than the date in sources.md, follow the memory.
 - Put independent searches in one message so they run in parallel.
 - Start with short, broad queries. Then open the best sources in full.
 - Open the source before you cite a number, a quote, or a date. A search snippet only shows where to look.

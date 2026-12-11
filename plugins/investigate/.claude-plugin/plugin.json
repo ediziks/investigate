@@ -1,6 +1,6 @@
 {
   "name": "investigate",
-  "version": "1.1.0-preview.3",
+  "version": "1.1.0-preview.4",
   "description": "Research skill for investigating, fact-checking, comparing and explaining topics with several sources, current facts and community opinion.",
   "userConfig": {
     "exa_api_key": {
@@ -23,7 +23,9 @@
       "context7.com",
       "pypistats.org",
       "mcp.exa.ai",
-      "mcp.deepwiki.com"
+      "mcp.deepwiki.com",
+      "www.youtube.com",
+      "youtube.com"
     ]
   },
   "author": {

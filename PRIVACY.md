@@ -6,9 +6,11 @@ The investigate plugin has no analytics and no telemetry. Its authors receive no
 
 Only what the research itself needs, and only to the services listed in the [README](README.md#what-the-plugin-runs-sends-and-fetches):
 
-- search queries, to Claude Code's own web search and, if you use it, to the Exa search service;
+- search queries, to Claude Code's own web search and to the Exa search service that comes with the plugin;
 - the addresses of pages it reads, to those sites, to the `r.jina.ai` reading service when a direct read fails, and to the Internet Archive when it looks for an older copy;
-- thread and repository lookups, to the Hacker News search API, the Arctic Shift archive of Reddit, GitHub, context7, pypistats, DeepWiki, and yfinance's data source.
+- thread and repository lookups, to the Hacker News search API, the Arctic Shift archive of Reddit, GitHub, context7, pypistats and DeepWiki;
+- YouTube searches and video addresses, to YouTube, when you have `yt-dlp` installed;
+- page addresses, to the Parallel and Exa reading services, only if you have the `mcporter` tool set up for them yourself.
 
 These services have their own privacy terms. By itself the plugin sends them no name, email address or account identifier of yours, and it never puts personal data in a request header.
 

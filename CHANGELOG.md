@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0-preview.4 (2026-12-11)
+
+- Side-by-side examples: seven questions answered by the plugin and by plain Claude Code, with the full answers and blind check reports ([examples/](examples/)), and one worked example in the README.
+- Removed, to keep the plugin a general research tool with no logins and nothing installed behind your back: the stock-price connector and its `uv` helper, the US filings tool, the paid market-data route, the Jira route, the logged-in Reddit route and the third-party tool for logged-in platforms. YouTube now goes through `yt-dlp` directly.
+- The skill no longer sends a page that refused through a reading service.
+- The README marks deep mode as early stage.
+
 ## 1.1.0-preview.3 (2026-12-11)
 
 - Answers no longer end with a pointer to the report command. It appeared whenever any route failed, which is most runs, and read as tooling text. The report command is described in the README.
