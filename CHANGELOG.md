@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-preview.3 (2026-12-11)
+
+- Answers no longer end with a pointer to the report command. It appeared whenever any route failed, which is most runs, and read as tooling text. The report command is described in the README.
+
 ## 1.1.0-preview.2 (2026-12-11)
 
 - The tool check no longer reports the reading service as failed when the service only blocks its test page for a while.

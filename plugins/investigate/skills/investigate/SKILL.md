@@ -80,7 +80,7 @@ Write in the language of the question, including every fixed label and status wo
 All four recipes share one spine:
 1. The short answer, before any heading.
 2. The evidence that decides it: a table or short bullets, each with its source and date.
-3. How sure you are and what you could not check, in a sentence or two, then a Routes line: the routes you used, the ones that failed and why, and the ones you skipped. When a route failed in this run, end the Routes line with "(to tell the maintainer: /investigate:investigate report)".
+3. How sure you are and what you could not check, in a sentence or two, then a Routes line: the routes you used, the ones that failed and why, and the ones you skipped.
 4. The sources you cited, numbered, each with its date and the exact URL of the page or data request you used (never a site's home page or a pointer to your notes). Keep them as one compact block at the very end, so the reader can skip it; answer-types.md says how to fold it in a file.
 5. One closing line that names what you left out and offers it ("Want the details on X and Y?"). Explainers and Deep runs also offer a drawn page in that line.
 
