@@ -1,6 +1,6 @@
 # investigate
 
-**A research skill for Claude Code.** It investigates a question across several sources, checks claims against the pages it opened, reads what people report in community threads, and tells you how sure it is and what it could not check.
+**A research plugin for Claude Code.** It investigates a question across several sources, checks claims against the pages it opened, reads what people report in community threads, and tells you how sure it is and what it could not check.
 
 > Preview release (1.1.0 previews). It works, it is measured, and it has known limits. They are listed below.
 
@@ -8,10 +8,11 @@
 
 ## What you get
 
+- **What you install:** one plugin with three parts. A skill (the research method Claude follows when you ask it to investigate something), a page reader (Python scripts that fetch and convert pages), and two connectors (Exa search and DeepWiki). This README calls the whole package "the plugin".
 - **Sourced answers.** Every number, quote and date comes from a page that was opened in that run, with the link and the page's own date.
 - **Four kinds of answer:** a report, a fact check, a comparison, or a plain-words explanation.
 - **Any country, any language.** It works out which place the question is about, looks for that country's official sources and local communities, and answers in the language of the question.
-- **Honest gaps.** "Not found", "could not be checked" and "does not exist" are three different statements. Each answer ends with the routes it used and the ones that failed.
+- **Honest gaps.** "Not found", "could not be checked" and "does not exist" are three different statements. Each answer ends with a Routes line: the ways it tried to reach sources (web search, a direct page read, an archive copy, a community archive and so on), which worked and which failed.
 - **A page reader that says what it read.** Tables, dates and PDFs are kept; a refused page is reported as refused, never as empty; an archive copy is labelled as old.
 
 ## Install
@@ -34,9 +35,9 @@ Or run [`install.sh`](install.sh), which does the same two steps.
 
 Restart Claude Code, then run `/investigate:investigate setup`. Setup checks which tools are present, asks before every install, and changes nothing without your OK.
 
-The command reads `/investigate:investigate` because Claude Code names a plugin's skill as `plugin:skill`.
+The command reads `/investigate:investigate` because Claude Code names a plugin's skill as `plugin:skill`, and here both are called investigate.
 
-**Needs:** Claude Code on macOS or Linux. Python 3.11 or newer for the page reader. The Python that comes with macOS is older: install a newer one, for example `brew install python`. With an older Python the skill still works and reads pages through a fallback route. For PDFs: `pdftotext` (the poppler package); without it a PDF is reported as not read. Everything else is optional.
+**Needs:** Claude Code on macOS or Linux. Python 3.11 or newer for the page reader. The Python that comes with macOS is older: install a newer one, for example `brew install python`. With an older Python the plugin still works and reads pages through a fallback route. For PDFs: `pdftotext` (the poppler package); without it a PDF is reported as not read. Everything else is optional.
 
 ## Use
 
@@ -166,22 +167,22 @@ Want me to dig into whether the 1954 Clausen book actually contains the claim, o
 
 </details>
 
-The investigate answer ends its routes line with a pointer meant for the maintainer; versions from 1.1.0-preview.3 on no longer show it.
+The investigate answer ends its Routes line with a pointer meant for the maintainer; versions from 1.1.0-preview.3 on no longer show it.
 
 
 
 ## What we measured
 
-We publish the results that do not flatter the skill too.
+We publish the results that do not flatter the plugin too.
 
 | Test | Result | Notes |
 |---|---|---|
 | 60 questions of the kind it was built for (current facts, local rules, product details, community opinion), 3 runs each, against plain Claude Code | Coverage of what was asked: **+18.6 points** (95% interval 4.4 to 32.8). Short factual answers correct: **94% against 74%** (+20 points, 95% interval 6 to 34) | Cost about twice that of plain Claude Code. Measured November 2026 on version 1.0 |
 | Answers with at least one wrong fact, same test | 28% against 39% | **Not a proven difference:** the interval includes zero |
-| 16 broad, encyclopedia-style research questions from an outside benchmark (DRBench Pro) | **Plain Claude covered more** of the expected points; errors were about equal and rare for both | On topics the model already knows well, the skill spends effort on sources and writes shorter answers. December 2026 |
+| 16 broad, encyclopedia-style research questions from an outside benchmark (DRBench Pro) | **Plain Claude covered more** of the expected points; errors were about equal and rare for both | On topics the model already knows well, the plugin spends effort on sources and writes shorter answers. December 2026 |
 | Page reader on 40 saved real pages | 180 of 199 facts read exactly, against 169 for a plain read | December 2026 |
 
-How these were measured: questions drawn from real use of the skill and from public question sets, answer keys written before the runs, graded by a separate model judge. The 60-question test ran on version 1.0, which still had some routes that are removed now. The 40 pages for the reader test were saved from earlier research runs.
+How these were measured: questions drawn from real use of /investigate and from public question sets, answer keys written before the runs, graded by a separate model judge. The 60-question test ran on version 1.0, which still had some routes that are removed now. The 40 pages for the reader test were saved from earlier research runs.
 
 What this means: use it for questions where being current, sourced and checked matters. For a broad overview of a well-known topic, plain Claude is as good or better today. Closing that gap is the next version's main goal.
 
@@ -191,16 +192,16 @@ What this means: use it for questions where being current, sourced and checked m
 
 - **Web search and pages:** Claude Code's own WebSearch and WebFetch, and the pages you ask about, fetched directly by the bundled reader.
 - **Reading service:** `r.jina.ai` as a fallback for pages the direct fetch cannot read, and for a page that refused automated reads only when you say yes (see below). The page address goes to that service.
-- **Optional, only if you set it up:** the GitHub command line (`gh`), which uses your GitHub login for GitHub requests and raises the request limit. If you already have a tool or connector for some platform, the skill may use it. If the `mcporter` tool is on your machine with its own configuration, the reader can also ask the Parallel and Exa services for a page; otherwise those routes are skipped.
+- **Optional, only if you set it up:** the GitHub command line (`gh`), which uses your GitHub login for GitHub requests and raises the request limit. If you already have a tool or connector for some platform, the plugin may use it. If the `mcporter` tool is on your machine with its own configuration, the reader can also ask the Parallel and Exa services for a page; otherwise those routes are skipped.
 - **Archive copies:** the Internet Archive, when the live page cannot be read. The copy is labelled with its date.
-- **Community threads:** the Hacker News search API (Algolia) and the Arctic Shift archive of Reddit. No Reddit login is used and none is asked for. X, LinkedIn and similar platforms have no route of their own: the skill reads what is public and says "not checked" for the rest. It never logs in anywhere for you.
+- **Community threads:** the Hacker News search API (Algolia) and the Arctic Shift archive of Reddit. No Reddit login is used and none is asked for. X, LinkedIn and similar platforms have no route of their own: the plugin reads what is public and says "not checked" for the rest. It never logs in anywhere for you.
 - **YouTube:** search and subtitles through `yt-dlp`, if you have it installed. No login.
 - **Developer facts:** the GitHub API (through `gh` if you are logged in, else anonymously), context7 for library docs, pypistats.
 - **Bundled connectors:** Exa search (works without a key; a free key raises its limit) and DeepWiki (explanations of public GitHub repositories). Both are remote services; nothing is installed for them.
-- **Code during a run:** to answer some questions the skill may run small programs or install a package inside a temporary work folder, and it says so in the answer. Anything outside that folder, global installs and settings changes need your yes.
+- **Code during a run:** to answer some questions the plugin may run small programs or install a package inside a temporary work folder, and it says so in the answer. Anything outside that folder, global installs and settings changes need your yes.
 - **Scripts it runs:** the Python and shell scripts in `plugins/investigate/skills/investigate/scripts/`. They are plain source; read them.
 
-It never tries to get past a bot check, a captcha, a login wall or a paywall. A page that refuses automated reads with a bare HTTP 403 or 429 is reported as "not checked"; if the answer depends on it, the skill offers to try a reading service (Jina) and does so only on your yes. Any page that shows a bot check, a login or anything else gets no such offer.
+It never tries to get past a bot check, a captcha, a login wall or a paywall. A page that refuses automated reads with a bare HTTP 403 or 429 is reported as "not checked"; if the answer depends on it, the plugin offers to try a reading service (Jina) and does so only on your yes. Any page that shows a bot check, a login or anything else gets no such offer.
 
 More in [Privacy](PRIVACY.md).
 

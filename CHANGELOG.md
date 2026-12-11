@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-preview.6 (2026-12-12)
+
+- Wording only: the README, the plugin description and the marketplace description call investigate a plugin throughout, and the README says what the plugin contains (a skill, a page reader and two connectors) and what the Routes line at the end of an answer means.
+
 ## 1.1.0-preview.5 (2026-12-12)
 
 - Optional reading service for a page that refused automated reads with a bare HTTP 403 or 429: when the answer depends on it, the skill offers to try it through Jina and does so only on your yes, with a new reader mode (`read_url.py --service jina`) that checks the service's reply for the site's own errors, captchas and walls before anything is used. This partly reverses preview.4's "no reading service after a refusal". Never for bot checks, captchas, login walls or paywalls, and never in unattended runs or runs started by another agent.

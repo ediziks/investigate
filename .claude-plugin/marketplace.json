@@ -4,13 +4,13 @@
     "name": "investigate-tools maintainers"
   },
   "metadata": {
-    "description": "The /investigate research skill for Claude Code."
+    "description": "Marketplace for investigate, a research plugin for Claude Code."
   },
   "plugins": [
     {
       "name": "investigate",
       "source": "./plugins/investigate",
-      "description": "Research skill: investigates, fact-checks, compares and explains with several sources, current facts and community opinion."
+      "description": "Research plugin for Claude Code: investigates, fact-checks, compares and explains topics with several sources, current facts and community opinion."
     }
   ]
 }
