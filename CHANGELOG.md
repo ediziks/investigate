@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0-preview.5 (2026-12-12)
+
+- Optional reading service for a page that refused automated reads with a bare HTTP 403 or 429: when the answer depends on it, the skill offers to try it through Jina and does so only on your yes, with a new reader mode (`read_url.py --service jina`) that checks the service's reply for the site's own errors, captchas and walls before anything is used. This partly reverses preview.4's "no reading service after a refusal". Never for bot checks, captchas, login walls or paywalls, and never in unattended runs or runs started by another agent.
+- The page reader now treats any 403 or 429 reply that carries a page as a wall, not as a plain refusal.
+- Examples: fifteen questions now, with a results table in the README and on the examples page. Questions 1 to 7 were checked again with the same neutral instructions as the new ones; the tables count those checks, and the first checks and every checker's instructions stay published. The first checks of questions 1 to 7 were renamed (`check.md` became `check-first.md`, `check-1.md` and `check-2.md` became `check-first-1.md` and `check-first-2.md`); `check.md` now holds the counted re-check.
+
 ## 1.1.0-preview.4 (2026-12-11)
 
 - Side-by-side examples: seven questions answered by the plugin and by plain Claude Code, with the full answers and blind check reports ([examples/](examples/)), and one worked example in the README.

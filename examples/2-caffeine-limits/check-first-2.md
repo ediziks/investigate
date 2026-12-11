@@ -1,4 +1,4 @@
-<!-- Blind check. The checker saw the two answers only as A and B. Unblinded afterwards: A = investigate, B = plain Claude. -->
+<!-- Blind check. The checker saw the two answers only as A and B. Unblinded afterwards: A = investigate, B = plain Claude. First check, with a brief written for this question (CHECK-BRIEFS.md); not counted in the tables. -->
 
 # Fact-check: caffeine limits (EFSA / FDA / NHS), answers A and B
 

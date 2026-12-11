@@ -1,4 +1,4 @@
-<!-- Blind check. The checker saw the two answers only as A and B. Unblinded afterwards: A = plain Claude, B = investigate. -->
+<!-- Blind check. The checker saw the two answers only as A and B. Unblinded afterwards: A = plain Claude, B = investigate. First check, with a brief written for this question (CHECK-BRIEFS.md); not counted in the tables. -->
 
 # Power banks: second blind check (11 Dec 2026, ~06:00). Saved by the coordinating session from the checker's final message
 # (the checker did not write a file because check-1.md already existed).

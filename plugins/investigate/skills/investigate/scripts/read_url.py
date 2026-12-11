@@ -2,6 +2,7 @@
 
 Usage:
   python3 read_url.py URL [--find WORDS] [--context N] [--max-chars N] [--dir DIR] [--no-archive] [--max-seconds N]
+  python3 read_url.py URL --service jina [--find WORDS] [--context N] [--max-chars N] [--dir DIR] [--max-seconds N]
   python3 read_url.py --file PATH [--find WORDS] [--context N] [--max-chars N] [--dir DIR] [--max-seconds N]
 
   URL              an http:// or https:// address (spaces are fine, control characters are not)
@@ -12,6 +13,9 @@ Usage:
   --max-chars N    characters of page text printed at most (default 40000)
   --dir DIR        the folder for the two saved copies and index.tsv (default: pages in the current folder)
   --no-archive     do not read archive copies
+  --service jina   read the page through the Jina reading service only (no direct fetch, no copies), with the same checks;
+                   only when the caller decides so: the command never picks a service by itself, and after a site's
+                   refusal it tries stored copies only
   --max-seconds N  the time budget of the whole command, from 6 to 110 seconds (default 100)
 
 Output for a read page, in the order the lines print ([...] only when it applies). Everything above the marker line is
@@ -37,6 +41,7 @@ url: <the URL asked for>
 NOT CHECKED: <route>: <status>; ... [; time budget of <N> s used]
 [hint: the page refuses scripts (or needs a browser); the user can open it and pass a saved copy with --file]
 [hint: the site answered HTTP <n>; only stored copies were tried; the user can open it and pass a saved copy with --file]   (a refusal by the status alone)
+[hint: the site answered HTTP <n> to the reading service; the user can open it and pass a saved copy with --file]   (--service)
 
 Exit codes: 0 a read page; 2 NOT CHECKED or an internal error; 1 a usage error (one line); 130, 143 or 129 when Ctrl-C,
 SIGTERM or SIGHUP stopped the command (one line: interrupted).
@@ -642,10 +647,13 @@ def _status_only(f: pagelib.Fetched, v: pagelib.Verdict) -> bool:
         return False
 
 
-def _not_checked(shown_url: str, read: pagelib.Read, max_seconds: int, file_mode: bool, budget_used: bool) -> list[str]:
+def _not_checked(shown_url: str, read: pagelib.Read, max_seconds: int, file_mode: bool, budget_used: bool,
+                 service: bool = False) -> list[str]:
     """The NOT CHECKED form: the url line, the routes tried with their fixed statuses (and `time budget of N s used` when
     the budget was used: `_budget_used`), and a hint when the page refused scripts or needs a browser (a neutral one when
-    the refusal rests on the HTTP status alone: `_status_only`)."""
+    the refusal rests on the HTTP status alone: `_status_only`). In service mode (`--service`) the reply is the service's:
+    a status of its own is no answer of the site, so only a target status it states (`pagelib.target_error`), a wall or a
+    shell gets a hint."""
     tried = [("saved file" if file_mode and name == "direct" else name, status) for name, status in read.tried]
     parts = [f"{name}: {status}" for name, status in tried]
     if budget_used:
@@ -654,6 +662,15 @@ def _not_checked(shown_url: str, read: pagelib.Read, max_seconds: int, file_mode
     if file_mode:
         return lines
     f, v = read.fetched, read.verdict
+    if service:
+        code = int(v.status.removeprefix("not fetched: HTTP ")) if re.fullmatch(r"not fetched: HTTP \d+", v.status) else None
+        if code is not None and f is not None and f.status < 400:  # the service answered; the target's status it states
+            lines.append(_field("hint", f"the site answered HTTP {code} to the reading service; {_SAVED_COPY_HINT}"))
+        elif v.status.startswith("wall: "):
+            lines.append(_field("hint", f"the page refuses scripts; {_SAVED_COPY_HINT}"))
+        elif v.status == "empty shell":
+            lines.append(_field("hint", f"the page needs a browser; {_SAVED_COPY_HINT}"))
+        return lines
     if f is not None and pagelib.refusal(f, v) and _status_only(f, v):
         lines.append(_field("hint", f"the site answered HTTP {f.status}; only stored copies were tried; "
                                     "the user can open it and pass a saved copy with --file"))
@@ -662,6 +679,9 @@ def _not_checked(shown_url: str, read: pagelib.Read, max_seconds: int, file_mode
     elif f is not None and v.status == "empty shell":
         lines.append(_field("hint", "the page needs a browser; the user can open it and pass a saved copy with --file"))
     return lines
+
+
+_SAVED_COPY_HINT = "the user can open it and pass a saved copy with --file"
 
 
 def _failed_route_text(read: pagelib.Read, file_mode: bool) -> str:
@@ -762,10 +782,15 @@ def _parse(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--max-seconds", type=_positive, default=MAX_SECONDS)
     parser.add_argument("--dir", default="pages")
     parser.add_argument("--no-archive", action="store_true")
+    parser.add_argument("--service")
     parser.add_argument("-h", "--help", action="store_true")
     args = parser.parse_args(argv)
     if args.help:
         return args
+    if args.service is not None and args.file:
+        raise _Usage("--service reads a URL; it cannot be used with --file")
+    if args.service is not None and args.service not in pagelib.SERVICE_ROUTES:
+        raise _Usage("--service takes only jina")
     if bool(args.url) == bool(args.file):
         raise _Usage("give one URL, or --file PATH")
     if args.url and not re.match(r"https?://", args.url, re.I):
@@ -793,7 +818,7 @@ def _first_url(argv: list[str]) -> str:
     return ""
 
 
-_VALUED = {"--file", "--find", "--grep", "--context", "--max-chars", "--max-seconds", "--dir"}
+_VALUED = {"--file", "--find", "--grep", "--context", "--max-chars", "--max-seconds", "--dir", "--service"}
 
 
 def _published(read: pagelib.Read, convert: pagelib.Converter, today: str) -> str:
@@ -905,13 +930,18 @@ def _run(argv: list[str], routes: dict | None, now: Callable[[], str] | None, en
     convert = convert or ChildConverter(time_left=time_left, today=fetched_at[:10])
     if args.file:
         read, shown_url = pagesave.read_file(Path(args.file), convert, time_left)
+    elif args.service:  # the caller's explicit choice: that service alone
+        read = pagelib.read_service(args.url, args.service, pagelib.ROUTES if routes is None else routes, convert=convert,
+                                    time_left=time_left)
+        shown_url = args.url
     else:
         read = pagelib.read(args.url, pagelib.ROUTES if routes is None else routes, use_copies=not args.no_archive,
                             convert=convert, time_left=time_left)
         shown_url = args.url
     published = _published(read, convert, fetched_at[:10])
     if read.route == "none" or read.converted is None:
-        lines = _not_checked(shown_url, read, args.max_seconds, bool(args.file), _budget_used(read, time_left))
+        lines = _not_checked(shown_url, read, args.max_seconds, bool(args.file), _budget_used(read, time_left),
+                             bool(args.service))
         # A trace for counting failures (`pagesave.save_failure`); a URL with a user name or password is never written down.
         if args.file or pagelib._plain_url(shown_url):
             try:

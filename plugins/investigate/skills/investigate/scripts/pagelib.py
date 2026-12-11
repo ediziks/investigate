@@ -295,6 +295,10 @@ _SERVICE_MAX = 1200
 _LINK_SHARE = 0.8
 _ODD_SHARE, _CONTROL_SHARE = 0.12, 0.02  # J3 prototype values (junk); not separately measured
 _SAMPLE = 20_000  # characters sampled for the junk shares (J3 prototype)
+# The site's own 403 and 429 replies fail closed (`_refusal_wall`): a plain refusal by status only with an empty or blank
+# body; any body is a wall. MEASURED: every saved direct 403 with a body is a block page (bls_cpi, shop_bol, ziggo_thread,
+# and shop_coolblue's 34 characters), and no size or phrase rule separated a short block from a server's own refusal page.
+_REFUSAL_WALL_STATUSES = frozenset({403, 429})  # DOCUMENTED: the statuses bot managers and CDN firewalls answer a block with
 
 # Raw-page markers that only a challenge or consent gate carries (not the beacons and tags real pages load).
 # The path between `h/` and `chl_page` is bounded (GUESS: real paths have about 14 characters): unbounded, every repeat of the
@@ -501,6 +505,21 @@ def _challenge(headers: dict[str, str], kind: str, body: str, markup: str) -> Ve
     return None
 
 
+def _refusal_wall(f: Fetched, kind: str, body: str, page: str) -> Verdict | None:
+    """A wall behind the site's own 403 or 429 (the direct route's reply), or None for a plain refusal by status. Fail
+    closed: only an empty or blank body (after decoding) is plain; any other body, whatever its class, size or conversion,
+    is a wall: the one a wall phrase in its text names (under `_WALL_BODY` visible characters), else a bot check."""
+    if f.route != "direct" or f.status not in _REFUSAL_WALL_STATUSES:
+        return None
+    raw = f.raw if isinstance(f.raw, bytes) else b""
+    decoded = page if kind in ("html", "text") else raw.decode("utf-8", "replace")
+    if not decoded.strip():
+        return None
+    if len(body) < _WALL_BODY and (m := _WALL_TEXT.search(body)):
+        return _failed(_WALL_STATUS[m.lastgroup], f"wall text ({m.lastgroup}) on an HTTP {f.status} reply")
+    return _failed("wall: bot check", f"an HTTP {f.status} reply with a body: fail closed")
+
+
 def _service_message(f: Fetched, text: str, body: str) -> bool:
     """A reader service's own usage-limit message to its caller (see `_SERVICE_LIMIT`), never a page about limits."""
     if f.route in _PAGE_ROUTES or len(text.strip()) > _SERVICE_MAX:
@@ -598,6 +617,8 @@ def judge_result(f: Fetched, converted: Converted | None) -> Verdict:
           (every 4xx but 404/410, and every status outside 100-599, refuses: `refusing_status`)
         challenge header (x-amzn-waf-action, cf-mitigated: challenge)        hard  wall: bot check
         challenge or consent marker in the raw page, under 500 visible        hard  wall: bot check / consent
+        the site's own 403 or 429 with any body that is not blank           hard  wall: <kind> / bot check
+          (`_refusal_wall`, fail closed); a blank body is a plain refusal
         binary reply, binary bytes in a text reply, junk text                hard  not fetched
         a service's usage-limit message                                      hard  not fetched: service message
         a service's header states the target's 404 or 410 (`target_error`)  hard  not fetched: HTTP <code>
@@ -629,6 +650,8 @@ def judge_result(f: Fetched, converted: Converted | None) -> Verdict:
     page = body_text(f) if kind in ("html", "text") else ""
     markup = _markup(page)
     if wall := _challenge(headers, kind, body, markup):
+        return wall
+    if wall := _refusal_wall(f, kind, body, page):
         return wall
     if f.status >= 400 or not 100 <= f.status <= 599:
         return _failed(f"not fetched: HTTP {f.status}", f"the server answered HTTP {f.status}")
@@ -716,7 +739,9 @@ def refusal(f: Fetched, v: Verdict | None = None) -> bool:
     """The one test of a refusal: True when the site refused this reader (`refusing_status`), sent a challenge header,
     redirected in a loop or a cookie-check chain (`REDIRECT_LOOP`, `REDIRECT_CHECK`), or, with a verdict `v`, showed a wall.
     Then no live service route (a renderer or proxy) may be tried for the page, only labelled copies, because that would
-    be getting past the refusal. Without `v` the reply alone decides, apart from conversion and the text checks, so a page
+    be getting past the refusal: the reader never tries a live service after a refusal by itself. Only an explicit
+    `--service` call by the caller (`read_service`) reads a page through a service, and then through that one alone,
+    with the same checks. Without `v` the reply alone decides, apart from conversion and the text checks, so a page
     whose conversion fails still refuses. A reply or verdict this cannot read counts as refusing (fail closed). A soft
     result (`ok` with a warning) is no refusal: the chain accepts it, so no further route is called."""
     try:
@@ -2038,3 +2063,74 @@ def read(url: str, routes: dict[str, Route] = ROUTES, table: dict[str, Row] | No
         home = _suspected("home", "a deeper address of the site ended on its home page; no stored copy was accepted")
         return Read(url, f.url, "direct", klass, home, converted, tried=tried[1:], notes=_warned(home, notes), fetched=f)
     return Read(url, moved_to or (f.url if f is not None else url), "none", klass, verdict, None, False, "", tried, notes, f)
+
+
+# The services a caller may name for an explicit service read (`read_service`, the command's `--service`).
+SERVICE_ROUTES = frozenset({"jina"})
+_MARKDOWN_MARK = "\nMarkdown Content:"  # where Jina's header block ends and the page's text begins
+# A Jina `Warning:` line saying the target needs a captcha or a login, or blocked the reading (Jina writes "This page maybe
+# requiring CAPTCHA, please make sure you are authorized to access this page."). DOCUMENTED (the CAPTCHA line) and ADDED.
+_SERVICE_WALL_WARNING = re.compile(r"^Warning:[^\n]*\b(?:captcha|log ?in|sign ?in|blocked|access denied)", re.I | re.M)
+
+
+def _service_head(f: Fetched) -> str | None:
+    """A Jina reply's whole header block (everything before the first `Markdown Content:` line, however long its title),
+    or None when the reply has none."""
+    text = f.raw.decode("utf-8", "replace") if isinstance(f.raw, bytes) else ""
+    at = text.find(_MARKDOWN_MARK)
+    return None if at < 0 else text[:at]
+
+
+def _service_route(route: Route) -> Route:
+    """`route` with its reply's `URL Source:` and `Final URL:` lines read from the whole header block (`_service_head`),
+    so a long title cannot push them out of the first `_REPLY_HEAD` characters and past the checks of `_attempt`."""
+    def wrapped(url: str, **kw: object) -> Fetched:
+        got = route(url, **kw)
+        head = _service_head(got) if isinstance(got, Fetched) else None
+        if head is not None:
+            if m := _URL_SOURCE_LINE.search(head):
+                got.headers[REPLY_URL] = m.group(1)
+            if m := _FINAL_URL_LINE.search(head):
+                got.headers[FINAL_URL] = m.group(1)
+        return got
+    return wrapped
+
+
+def read_service(url: str, name: str, routes: dict[str, Route] = ROUTES, convert: Converter | None = None,
+                 time_left: Callable[[], float] | None = None) -> Read:
+    """Read `url` through the service route `name` alone (one of `SERVICE_ROUTES`; ValueError for any other), because the
+    caller asked for it: no direct fetch, no copy, no other service. The reader itself never calls this: `read` never
+    tries a live service after a refusal. The reply gets every check the route has as a fallback in `read` (`_attempt`:
+    the class, the conversion, `judge_result` with the service's usage-limit message and the wall and emptiness checks, a
+    reply for another URL, a final address on an error page), read on the whole header block (`_service_head`). Stricter
+    than `read`, failing closed: any target error status of 400 or more the header block states fails the read with that
+    status; a `Warning:` line of a captcha, login or block (`_SERVICE_WALL_WARNING`) is a bot check; a reply without a
+    header block, whose target status cannot be seen, is not checked. A soft reading is returned with its warning, and a
+    final address on another address than `url` gets the warning of `_redirected`. The time budget works as in `read`."""
+    if name not in SERVICE_ROUTES:
+        raise ValueError(f"not a service route: {name!r}")
+    timeout = None
+    if time_left is not None:
+        try:
+            left = float(time_left())
+        except Exception:  # a broken clock: fail closed, call nothing
+            left = 0.0
+        if not left >= _MIN_ROUTE_SECONDS:
+            return Read(url, url, "none", "", Verdict(False, SKIPPED), None, tried=[(name, SKIPPED)])
+        timeout = min(ROUTE_SECONDS.get(name, left), left)
+    wrapped = {**routes, name: _service_route(routes[name])} if name in routes else routes
+    got, klass, converted, verdict = _attempt(name, url, wrapped, (), convert, timeout)
+    if got is not None and got.status != 0 and not got.error:
+        head = _service_head(got)
+        m = _TARGET_ERROR_LINE.search(head) if head is not None else None
+        if m and int(m.group(1)) >= 400:
+            verdict = _failed(f"not fetched: HTTP {m.group(1)}", f"the service says the target answered HTTP {m.group(1)}")
+        elif head is not None and _SERVICE_WALL_WARNING.search(head):
+            verdict = _failed("wall: bot check", "the service warns of a captcha, login or block")
+        elif head is None and verdict.ok:
+            verdict = _failed("not fetched: no reader header block", "a service reply without its header block")
+    if got is None or not verdict.ok:
+        return Read(url, url, "none", klass, verdict, None, tried=[(name, verdict.status)], fetched=got)
+    verdict = _redirected(url, _headers(got).get(FINAL_URL, ""), verdict)
+    return Read(url, got.url, name, klass, verdict, converted, notes=_warned(verdict, [_READ_NOTES.get(name, f"read through {name}")]),
+                fetched=got)

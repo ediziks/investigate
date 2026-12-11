@@ -1,4 +1,4 @@
-<!-- Blind check. The checker saw the two answers only as A and B. Unblinded afterwards: A = plain Claude, B = investigate. -->
+<!-- Blind check. The checker saw the two answers only as A and B. Unblinded afterwards: A = plain Claude, B = investigate. First check, with a brief written for this question (CHECK-BRIEFS.md); not counted in the tables. -->
 
 # Fact check: power banks on flights (Answer A vs Answer B)
 
