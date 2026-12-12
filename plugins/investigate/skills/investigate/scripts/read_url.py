@@ -2,7 +2,6 @@
 
 Usage:
   python3 read_url.py URL [--find WORDS] [--context N] [--max-chars N] [--dir DIR] [--no-archive] [--max-seconds N]
-  python3 read_url.py URL --service jina [--find WORDS] [--context N] [--max-chars N] [--dir DIR] [--max-seconds N]
   python3 read_url.py --file PATH [--find WORDS] [--context N] [--max-chars N] [--dir DIR] [--max-seconds N]
 
   URL              an http:// or https:// address (spaces are fine, control characters are not)
@@ -13,10 +12,13 @@ Usage:
   --max-chars N    characters of page text printed at most (default 40000)
   --dir DIR        the folder for the two saved copies and index.tsv (default: pages in the current folder)
   --no-archive     do not read archive copies
-  --service jina   read the page through the Jina reading service only (no direct fetch, no copies), with the same checks;
-                   only when the caller decides so: the command never picks a service by itself, and after a site's
-                   refusal it tries stored copies only
   --max-seconds N  the time budget of the whole command, from 6 to 110 seconds (default 100)
+
+Routes: the direct fetch first. When it fails without a refusal (a timeout, a server error, an empty page), the reader
+may go on by itself to the reading services its route table lists for the page's class (Parallel, Jina, Exa; Parallel
+and Exa through mcporter when it is installed), then to stored copies. After a refusal (HTTP 403 or 429, another refusing
+status, a wall or a bot check) it never uses a reading service: it tries stored copies only. A service read after a
+refusal is the separate command read_service.py, run only on the user's yes.
 
 Output for a read page, in the order the lines print ([...] only when it applies). Everything above the marker line is
 written by this command; the page's own text appears only below it.
@@ -40,8 +42,10 @@ When no route gave the page:
 url: <the URL asked for>
 NOT CHECKED: <route>: <status>; ... [; time budget of <N> s used]
 [hint: the page refuses scripts (or needs a browser); the user can open it and pass a saved copy with --file]
-[hint: the site answered HTTP <n>; only stored copies were tried; the user can open it and pass a saved copy with --file]   (a refusal by the status alone)
-[hint: the site answered HTTP <n> to the reading service; the user can open it and pass a saved copy with --file]   (--service)
+[hint: the site answered HTTP <n>; only stored copies were tried; the user can open it and pass a saved copy with --file]   (a refusal by the status alone;
+      with --no-archive: no stored copy was tried (--no-archive))
+[hint: the reading service got HTTP <n> from the site; the user can open it and pass a saved copy with --file]   (read_service.py;
+      for 404 or 410: the reading service got HTTP <n> from the site: the page is not there)
 
 Exit codes: 0 a read page; 2 NOT CHECKED or an internal error; 1 a usage error (one line); 130, 143 or 129 when Ctrl-C,
 SIGTERM or SIGHUP stopped the command (one line: interrupted).
@@ -60,7 +64,7 @@ Standard library only, plus the reader's own modules.
 
 from __future__ import annotations
 
-# ---- interpreter guard (kept identical in read_url.py, first_reply.py and thread.py; a test compares them)
+# ---- interpreter guard (kept identical in read_url.py, read_service.py, first_reply.py and thread.py; a test compares them)
 # The modules below need Python 3.11 (pyproject: requires-python >= 3.11); macOS's own /usr/bin/python3 is older. This
 # block must itself run on an old interpreter: plain syntax only. It hands the same arguments to a newer interpreter
 # found by name on PATH, once (the environment marker stops a loop), or prints the command's status form and exits 2.
@@ -68,13 +72,33 @@ import sys
 
 if sys.version_info < (3, 11):
     import os
-    import shutil
+    import re
 
-    _newer = None
+    import subprocess
+
+    # The highest python3.N on PATH with N of 11 or more that runs (a new release needs no edit here; a pyenv shim of a
+    # version not selected exits 127 and is skipped); of the same N, the first one on PATH.
+    _newer, _found = None, []
     if not os.environ.get("INVESTIGATE_READER_REEXEC"):
-        for _name in ("python3.14", "python3.13", "python3.12", "python3.11"):
-            _newer = shutil.which(_name)
-            if _newer:
+        for _i, _dir in enumerate(os.environ.get("PATH", "").split(os.pathsep)):
+            try:
+                _names = os.listdir(_dir or ".")
+            except OSError:
+                continue
+            for _name in _names:
+                _m = re.match(r"python3\.([0-9]+)$", _name)
+                _path = os.path.join(_dir or ".", _name)
+                if _m and int(_m.group(1)) >= 11 and os.path.isfile(_path) and os.access(_path, os.X_OK):
+                    _found.append((-int(_m.group(1)), _i, os.path.abspath(_path)))
+        for _minor, _i, _path in sorted(_found):
+            try:
+                _runs = subprocess.call([_path, "-c", "import sys; sys.exit(sys.version_info < (3, 11))"],
+                                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                        timeout=20) == 0
+            except Exception:
+                _runs = False
+            if _runs:
+                _newer = _path
                 break
     if _newer:
         os.environ["INVESTIGATE_READER_REEXEC"] = "1"
@@ -241,7 +265,7 @@ class ChildConverter:
             folder = Path(tmp)
             spec = convert_worker.job(f, klass, seconds=limit, max_bytes=self.max_rss, today=self.today)
             (folder / convert_worker.JOB).write_text(json.dumps(spec), encoding="utf-8")
-            (folder / convert_worker.BODY).write_bytes(f.raw)
+            (folder / convert_worker.BODY).write_bytes(f.raw)  # data only: read by our own worker, never run
             out_path = folder / "out.json"
             args = [sys.executable, "-I", str(WORKER), str(folder)] + (["--converter", self.converter] if self.converter else [])
             with open(out_path, "wb") as out:
@@ -648,12 +672,14 @@ def _status_only(f: pagelib.Fetched, v: pagelib.Verdict) -> bool:
 
 
 def _not_checked(shown_url: str, read: pagelib.Read, max_seconds: int, file_mode: bool, budget_used: bool,
-                 service: bool = False) -> list[str]:
+                 service: bool = False, copies: bool = True) -> list[str]:
     """The NOT CHECKED form: the url line, the routes tried with their fixed statuses (and `time budget of N s used` when
     the budget was used: `_budget_used`), and a hint when the page refused scripts or needs a browser (a neutral one when
-    the refusal rests on the HTTP status alone: `_status_only`). In service mode (`--service`) the reply is the service's:
-    a status of its own is no answer of the site, so only a target status it states (`pagelib.target_error`), a wall or a
-    shell gets a hint."""
+    the refusal rests on the HTTP status alone: `_status_only`; `copies` says whether stored copies were tried). In
+    service mode (`read_service.py`) the reply is the service's: a status of its own is no answer of the site, so only a
+    target status it states (`pagelib.target_error`), a wall or a shell gets a hint. That hint never begins with `the site
+    answered HTTP`, the words that let the skill offer a service read (it was just tried), and a page the site says is
+    gone (404, 410) gets no saved-copy advice."""
     tried = [("saved file" if file_mode and name == "direct" else name, status) for name, status in read.tried]
     parts = [f"{name}: {status}" for name, status in tried]
     if budget_used:
@@ -665,15 +691,16 @@ def _not_checked(shown_url: str, read: pagelib.Read, max_seconds: int, file_mode
     if service:
         code = int(v.status.removeprefix("not fetched: HTTP ")) if re.fullmatch(r"not fetched: HTTP \d+", v.status) else None
         if code is not None and f is not None and f.status < 400:  # the service answered; the target's status it states
-            lines.append(_field("hint", f"the site answered HTTP {code} to the reading service; {_SAVED_COPY_HINT}"))
+            got = f"the reading service got HTTP {code} from the site"
+            lines.append(_field("hint", f"{got}: the page is not there" if code in pagelib._GONE else f"{got}; {_SAVED_COPY_HINT}"))
         elif v.status.startswith("wall: "):
             lines.append(_field("hint", f"the page refuses scripts; {_SAVED_COPY_HINT}"))
         elif v.status == "empty shell":
             lines.append(_field("hint", f"the page needs a browser; {_SAVED_COPY_HINT}"))
         return lines
     if f is not None and pagelib.refusal(f, v) and _status_only(f, v):
-        lines.append(_field("hint", f"the site answered HTTP {f.status}; only stored copies were tried; "
-                                    "the user can open it and pass a saved copy with --file"))
+        tried = "only stored copies were tried" if copies else "no stored copy was tried (--no-archive)"
+        lines.append(_field("hint", f"the site answered HTTP {f.status}; {tried}; {_SAVED_COPY_HINT}"))
     elif f is not None and pagelib.refusal(f, v):
         lines.append(_field("hint", "the page refuses scripts; the user can open it and pass a saved copy with --file"))
     elif f is not None and v.status == "empty shell":
@@ -772,7 +799,9 @@ _positive.__name__, _count.__name__, _terms.__name__ = "positive number", "numbe
 _CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")  # C0 and C1 control characters (tab included): no URL holds one; a space is fine
 
 
-def _parse(argv: list[str]) -> argparse.Namespace:
+def _parse(argv: list[str], service_entry: bool = False) -> argparse.Namespace:
+    """The arguments. `--service` is taken only from `read_service.py` (`service_entry`): a service read is its own
+    command, kept out of the skill's pre-approved tools so that the user is asked before it runs."""
     parser = _Parser(prog="read_url.py", add_help=False)
     parser.add_argument("url", nargs="?")
     parser.add_argument("--file")
@@ -787,6 +816,8 @@ def _parse(argv: list[str]) -> argparse.Namespace:
     args = parser.parse_args(argv)
     if args.help:
         return args
+    if args.service is not None and not service_entry:
+        raise _Usage('read_url.py reads no reading service; a service read is python3 read_service.py "<URL>", on the user\'s yes')
     if args.service is not None and args.file:
         raise _Usage("--service reads a URL; it cannot be used with --file")
     if args.service is not None and args.service not in pagelib.SERVICE_ROUTES:
@@ -877,20 +908,23 @@ class _Signals:
 
 def main(argv: list[str], routes: dict | None = None, now: Callable[[], str] | None = None, out: io.TextIOBase | None = None,
          env: dict[str, str] | None = None, convert: pagelib.Converter | None = None,
-         clock: Callable[[], float] | None = None, handle_signals: bool = False, sweep_dir: Path | None = None) -> int:
+         clock: Callable[[], float] | None = None, handle_signals: bool = False, sweep_dir: Path | None = None,
+         service_entry: bool = False) -> int:
     """Run the command: 0 for a read page, 2 for NOT CHECKED or an internal error, 1 for a usage error, 128 plus the
     signal's number when SIGTERM, SIGHUP or Ctrl-C (SIGINT, 130) stopped it (the one line `interrupted`). `routes`, `now`
     (the fetch time as `YYYY-MM-DDTHH:MMZ`, UTC), `env`, `convert` and `clock` (monotonic seconds, for the time budget) are
-    for tests; by default the real routes, the clock, the process environment and the child-process converter.
+    for tests; by default the real routes, the clock, the process environment's `MIRROR_ENV` alone and the child-process
+    converter.
     `handle_signals` (set when the file runs as the command) turns SIGTERM and SIGHUP into a clean stop as Ctrl-C is.
     `sweep_dir` (the temp folder when the file runs as the command) is swept of stale job folders first (`sweep_stale`).
+    `service_entry` is set by `read_service.py` alone: only then is `--service` taken (`_parse`).
     Never raises: an unexpected error prints the url line and `NOT CHECKED: internal error (<name>)`."""
     write = out.write if out is not None else (lambda text: sys.stdout.buffer.write(text.encode("utf-8", "replace")))
     with _Signals(handle_signals) as signals:
         try:
             try:
                 signals.armed = True
-                lines, code = _run(argv, routes, now, env, convert, clock, sweep_dir)
+                lines, code = _run(argv, routes, now, env, convert, clock, sweep_dir, service_entry)
             finally:
                 signals.armed = False
         except _Stopped as stop:
@@ -909,12 +943,13 @@ def main(argv: list[str], routes: dict | None = None, now: Callable[[], str] | N
 
 
 def _run(argv: list[str], routes: dict | None, now: Callable[[], str] | None, env: dict[str, str] | None,
-         convert: pagelib.Converter | None, clock: Callable[[], float] | None, sweep_dir: Path | None = None) -> tuple[list[str], int]:
+         convert: pagelib.Converter | None, clock: Callable[[], float] | None, sweep_dir: Path | None = None,
+         service_entry: bool = False) -> tuple[list[str], int]:
     """The work of `main`: the output lines and the exit code."""
     try:
-        args = _parse(argv)
+        args = _parse(argv, service_entry)
     except _Usage as e:
-        return [f"usage error: {_safe(e)} (see read_url.py --help)"], 1
+        return [f"usage error: {_safe(e)} (see {'read_service.py' if service_entry else 'read_url.py'} --help)"], 1
     if args.help:
         return __doc__.strip().split("\n\nSections:", 1)[0].splitlines(), 0
     clock = clock or time.monotonic
@@ -924,13 +959,14 @@ def _run(argv: list[str], routes: dict | None, now: Callable[[], str] | None, en
             sweep_stale(sweep_dir)
         except Exception:
             pass  # a sweep never stops a read
-    env = dict(os.environ) if env is None else env
+    if env is None:  # the one variable the command reads, never a copy of the whole environment
+        env = {MIRROR_ENV: os.environ.get(MIRROR_ENV, "")}
     time_left = lambda: deadline - clock()  # noqa: E731
     fetched_at = (now or _utc_minute)()
     convert = convert or ChildConverter(time_left=time_left, today=fetched_at[:10])
     if args.file:
         read, shown_url = pagesave.read_file(Path(args.file), convert, time_left)
-    elif args.service:  # the caller's explicit choice: that service alone
+    elif args.service:  # read_service.py: the user's explicit choice, that service alone
         read = pagelib.read_service(args.url, args.service, pagelib.ROUTES if routes is None else routes, convert=convert,
                                     time_left=time_left)
         shown_url = args.url
@@ -941,7 +977,7 @@ def _run(argv: list[str], routes: dict | None, now: Callable[[], str] | None, en
     published = _published(read, convert, fetched_at[:10])
     if read.route == "none" or read.converted is None:
         lines = _not_checked(shown_url, read, args.max_seconds, bool(args.file), _budget_used(read, time_left),
-                             bool(args.service))
+                             bool(args.service), not args.no_archive)
         # A trace for counting failures (`pagesave.save_failure`); a URL with a user name or password is never written down.
         if args.file or pagelib._plain_url(shown_url):
             try:

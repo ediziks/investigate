@@ -49,7 +49,7 @@ Standard library only, plus the reader's `pagelib` (its client name, its URL che
 
 from __future__ import annotations
 
-# ---- interpreter guard (kept identical in read_url.py, first_reply.py and thread.py; a test compares them)
+# ---- interpreter guard (kept identical in read_url.py, read_service.py, first_reply.py and thread.py; a test compares them)
 # The modules below need Python 3.11 (pyproject: requires-python >= 3.11); macOS's own /usr/bin/python3 is older. This
 # block must itself run on an old interpreter: plain syntax only. It hands the same arguments to a newer interpreter
 # found by name on PATH, once (the environment marker stops a loop), or prints the command's status form and exits 2.
@@ -57,13 +57,33 @@ import sys
 
 if sys.version_info < (3, 11):
     import os
-    import shutil
+    import re
 
-    _newer = None
+    import subprocess
+
+    # The highest python3.N on PATH with N of 11 or more that runs (a new release needs no edit here; a pyenv shim of a
+    # version not selected exits 127 and is skipped); of the same N, the first one on PATH.
+    _newer, _found = None, []
     if not os.environ.get("INVESTIGATE_READER_REEXEC"):
-        for _name in ("python3.14", "python3.13", "python3.12", "python3.11"):
-            _newer = shutil.which(_name)
-            if _newer:
+        for _i, _dir in enumerate(os.environ.get("PATH", "").split(os.pathsep)):
+            try:
+                _names = os.listdir(_dir or ".")
+            except OSError:
+                continue
+            for _name in _names:
+                _m = re.match(r"python3\.([0-9]+)$", _name)
+                _path = os.path.join(_dir or ".", _name)
+                if _m and int(_m.group(1)) >= 11 and os.path.isfile(_path) and os.access(_path, os.X_OK):
+                    _found.append((-int(_m.group(1)), _i, os.path.abspath(_path)))
+        for _minor, _i, _path in sorted(_found):
+            try:
+                _runs = subprocess.call([_path, "-c", "import sys; sys.exit(sys.version_info < (3, 11))"],
+                                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                        timeout=20) == 0
+            except Exception:
+                _runs = False
+            if _runs:
+                _newer = _path
                 break
     if _newer:
         os.environ["INVESTIGATE_READER_REEXEC"] = "1"

@@ -1,6 +1,6 @@
 {
   "name": "investigate",
-  "version": "1.1.0-preview.8",
+  "version": "1.1.0-preview.9",
   "description": "Research plugin for Claude Code: investigates, fact-checks, compares and explains topics with several sources, current facts and community opinion.",
   "userConfig": {
     "exa_api_key": {
@@ -12,21 +12,6 @@
     }
   },
   "license": "MIT",
-  "network": {
-    "hosts": [
-      "r.jina.ai",
-      "web.archive.org",
-      "hn.algolia.com",
-      "news.ycombinator.com",
-      "arctic-shift.photon-reddit.com",
-      "api.github.com",
-      "context7.com",
-      "pypistats.org",
-      "mcp.exa.ai",
-      "www.youtube.com",
-      "youtube.com"
-    ]
-  },
   "author": {
     "name": "ediziks",
     "url": "https://github.com/ediziks"

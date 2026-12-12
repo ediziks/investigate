@@ -2,7 +2,10 @@
   "mcpServers": {
     "exa": {
       "type": "http",
-      "url": "https://mcp.exa.ai/mcp?exaApiKey=${user_config.exa_api_key}"
+      "url": "https://mcp.exa.ai/mcp",
+      "headers": {
+        "x-api-key": "${user_config.exa_api_key}"
+      }
     }
   }
 }

@@ -6,12 +6,7 @@ A research plugin for Claude Code. Ask it to research, fact-check, compare or ex
 
 ## Install
 
-```sh
-claude plugin marketplace add ediziks/investigate
-claude plugin install investigate@investigate-tools
-```
-
-Then run `/investigate:investigate setup` once: it checks which optional tools are present, asks before every install, and changes nothing without your yes. The optional tools (`gh`, `pdftotext`, `yt-dlp`, DeepWiki) make answers more complete; without one, the parts it would serve are marked "not checked".
+Install it from Claude Code's plugin manager: the steps are in the [main README](https://github.com/ediziks/investigate#install). Then run `/investigate:investigate setup` once: it checks which optional tools are present, asks before every install, and changes nothing without your yes. Optional tools make answers more complete: without `pdftotext` a PDF is marked "not checked", without `yt-dlp` YouTube subtitles are, and without `gh` GitHub is read anonymously with a low request limit. DeepWiki and a configured `mcporter` add further routes.
 
 ## Try it
 

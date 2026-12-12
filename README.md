@@ -39,7 +39,7 @@ The command reads `/investigate:investigate` because Claude Code names a plugin'
 
 **Needs:** Claude Code. Tested on macOS; Linux should work, as it uses the same Unix tools, but is not tested yet. Windows is not supported yet: the page reader uses Unix-only process controls. Python 3.11 or newer for the page reader. The Python that comes with macOS is older: install a newer one, for example `brew install python`. With an older Python the plugin still works and reads pages through a fallback route. For PDFs: `pdftotext` (the poppler package); without it a PDF is reported as not read. Everything else is optional.
 
-**Optional tools make answers more complete.** Each adds routes: `gh` (GitHub with a higher request limit), `pdftotext` (PDFs), `yt-dlp` (YouTube subtitles), DeepWiki (how a GitHub project works). Without one, the parts of a question it would serve are marked "not checked" instead of read. The 15 side-by-side examples below were produced with all of them present (gh logged in, pdftotext, yt-dlp, and mcporter configured for Exa and Parallel); we have not measured a run without them.
+**Optional tools make answers more complete.** Without `pdftotext`, a PDF is marked "not checked"; without `yt-dlp`, YouTube subtitles are. Without `gh`, GitHub is still read, anonymously, with a low request limit (60 an hour). DeepWiki adds explanations of how a GitHub project works. `mcporter`, if you have it set up for Exa and Parallel, gives the page reader two more fallback services. The 15 side-by-side examples below were produced with all of them present (gh logged in, pdftotext, yt-dlp, and mcporter configured for Exa and Parallel); we have not measured a run without them.
 
 ## Use
 
@@ -205,7 +205,7 @@ What this means: use it for questions where being current, sourced and checked m
 - **Code during a run:** to answer some questions the plugin may run small programs or install a package inside a temporary work folder, and it says so in the answer. Anything outside that folder, global installs and settings changes need your yes.
 - **Scripts it runs:** the Python and shell scripts in `plugins/investigate/skills/investigate/scripts/`. They are plain source; read them.
 
-It never tries to get past a bot check, a captcha, a login wall or a paywall. A page that refuses automated reads with a bare HTTP 403 or 429 is reported as "not checked"; if the answer depends on it, the plugin offers to try a reading service (Jina) and does so only on your yes. Any page that shows a bot check, a login or anything else gets no such offer.
+It never tries to get past a bot check, a captcha, a login wall or a paywall. A page that refuses automated reads with a bare HTTP 403 or 429 is reported as "not checked"; if the answer depends on it, the plugin offers to try a reading service (Jina) and does so only on your yes. The reading-service read is its own script, `read_service.py`, which is not pre-approved, so Claude Code also asks you before it runs. Any page that shows a bot check, a login or anything else gets no such offer.
 
 More in [Privacy](PRIVACY.md). What security scanners report about the plugin, and why, is in [Security](SECURITY.md).
 

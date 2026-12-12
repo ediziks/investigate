@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.0-preview.9 (2026-12-12)
+
+- The reading-service read is its own script, `read_service.py`, outside the skill's pre-approved commands, so Claude Code asks you before it runs. It counts a page as read only on a plain `ok`; `ok WITH A WARNING` (for example a redirect to a login page) stays "not checked".
+- Refusals stay refusals: a 403 or 429 whose page breaks off, or arrives too slowly, is no longer treated as a bare refusal or a timeout, and the reader never turns to a service on its own after a refusal. Slow challenge replies count as walls. A cut 404 or 410 now counts as gone instead of a timeout.
+- On an old Python, Claude reads pages with its own WebFetch first; a refusal or wall there is treated as one.
+- The Python version guard finds any `python3.N` of 3.11 or newer that really starts (Python 3.15 included; pyenv shims of an unselected version are skipped).
+- Setup's fixes for Python and `yt-dlp` work on current Linux distributions; the tool check no longer counts a blocked reading service as working.
+- The reader passes only the one environment variable it needs to its child process, instead of a copy of the whole environment.
+- The Exa connector uses its fixed address, with the optional key sent as a header; plugin.json drops the unused `network` field.
+- SECURITY.md also reports what Anthropic's plugin directory check says, and why the plugin is not listed there.
+
 ## 1.1.0-preview.8 (2026-12-12)
 
 - Wording: the README says where the plugin is tested (macOS), that Linux should work but is untested and Windows is not supported yet; that the optional tools make answers more complete, and that the 15 side-by-side examples were produced with them present.

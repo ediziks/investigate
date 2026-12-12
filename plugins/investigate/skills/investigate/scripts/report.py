@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
+import os
 import platform
 import re
 import shutil
@@ -82,10 +83,35 @@ def os_name() -> str:
     return f"{system} {platform.release()}".strip()
 
 
+def newest_python3(path: str | None = None) -> str | None:
+    """The highest python3.N on PATH with N of 11 or more that runs (the first on PATH of the same N), as the reader's
+    interpreter guard finds it (read_url.py): no fixed list of releases, and a pyenv shim of a version not selected
+    (it exits 127) is skipped."""
+    found = []
+    for i, folder in enumerate((os.environ.get("PATH", "") if path is None else path).split(os.pathsep)):
+        try:
+            names = os.listdir(folder or ".")
+        except OSError:
+            continue
+        for name in names:
+            m = re.match(r"python3\.([0-9]+)$", name)
+            full = os.path.join(folder or ".", name)
+            if m and int(m.group(1)) >= 11 and os.path.isfile(full) and os.access(full, os.X_OK):
+                found.append((-int(m.group(1)), i, os.path.abspath(full)))
+    for _, _, full in sorted(found):
+        try:
+            if subprocess.call([full, "-c", "import sys; sys.exit(sys.version_info < (3, 11))"], stdin=subprocess.DEVNULL,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20) == 0:
+                return full
+        except Exception:
+            continue
+    return None
+
+
 def has_python311() -> bool:
     if sys.version_info >= (3, 11):
         return True
-    return any(shutil.which(f"python3.{minor}") for minor in range(11, 30))
+    return newest_python3() is not None
 
 
 def tools_line() -> str:

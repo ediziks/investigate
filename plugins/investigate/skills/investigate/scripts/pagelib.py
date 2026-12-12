@@ -508,9 +508,12 @@ def _challenge(headers: dict[str, str], kind: str, body: str, markup: str) -> Ve
 def _refusal_wall(f: Fetched, kind: str, body: str, page: str) -> Verdict | None:
     """A wall behind the site's own 403 or 429 (the direct route's reply), or None for a plain refusal by status. Fail
     closed: only an empty or blank body (after decoding) is plain; any other body, whatever its class, size or conversion,
-    is a wall: the one a wall phrase in its text names (under `_WALL_BODY` visible characters), else a bot check."""
+    is a wall: the one a wall phrase in its text names (under `_WALL_BODY` visible characters), else a bot check. A body
+    that could not be read (it broke off or ran past the deadline: `BODY_CUT`) may have been a block page: a bot check."""
     if f.route != "direct" or f.status not in _REFUSAL_WALL_STATUSES:
         return None
+    if _headers(f).get(BODY_CUT):
+        return _failed("wall: bot check", f"an HTTP {f.status} reply whose body could not be read: fail closed")
     raw = f.raw if isinstance(f.raw, bytes) else b""
     decoded = page if kind in ("html", "text") else raw.decode("utf-8", "replace")
     if not decoded.strip():
@@ -740,7 +743,8 @@ def refusal(f: Fetched, v: Verdict | None = None) -> bool:
     redirected in a loop or a cookie-check chain (`REDIRECT_LOOP`, `REDIRECT_CHECK`), or, with a verdict `v`, showed a wall.
     Then no live service route (a renderer or proxy) may be tried for the page, only labelled copies, because that would
     be getting past the refusal: the reader never tries a live service after a refusal by itself. Only an explicit
-    `--service` call by the caller (`read_service`) reads a page through a service, and then through that one alone,
+    service read (`read_service`, the command `read_service.py`, run on the user's yes) reads such a page through a
+    service, and then through that one alone,
     with the same checks. Without `v` the reply alone decides, apart from conversion and the text checks, so a page
     whose conversion fails still refuses. A reply or verdict this cannot read counts as refusing (fail closed). A soft
     result (`ok` with a warning) is no refusal: the chain accepts it, so no further route is called."""
@@ -783,7 +787,8 @@ COPY_AGE = "x-copy-age"  # header the archive route sets: the copy's age in days
 COPY_ADDRESS = "x-copy-address"  # header the archive route sets: the copy's archive address, to cite
 MOVED_SINCE = "x-moved-since"  # header the archive route sets on a move: the date of the first redirect capture
 FINAL_URL = "x-final-url"  # header a service route sets from its own reply: the address the service ended on after redirects
-_ROUTE_HEADERS = (COPY_DATE, REPLY_URL, COPY_AGE, COPY_ADDRESS, MOVED_SINCE, FINAL_URL)  # set only by route code; a server sending them has them dropped
+BODY_CUT = "x-body-cut"  # header the fetch sets on an HTTP error reply whose body could not be read in time (`_fetch`)
+_ROUTE_HEADERS = (COPY_DATE, REPLY_URL, COPY_AGE, COPY_ADDRESS, MOVED_SINCE, FINAL_URL, BODY_CUT)  # set only by route code; a server sending them has them dropped
 _TEXT_REPLY = {"content-type": "text/plain; charset=utf-8"}
 _URL_LINE = re.compile(r"^URL: (\S+)\s*$", re.M)  # Exa's line naming the URL it read
 _URL_SOURCE_LINE = re.compile(r"^URL Source: (\S+)\s*$", re.M)  # Jina's line naming the URL it read
@@ -1036,21 +1041,39 @@ def _reply(url: str, status: int, headers: object, raw: bytes, route: str) -> Fe
     return _bounded(url, status, heads, raw, route)
 
 
+def _cut_reply(url: str, status: int, headers: object, route: str) -> Fetched:
+    """A reply's status and headers without its body, marked `BODY_CUT`: what `_fetch` returns when the body breaks off
+    or runs past the deadline. Recorded for `_get` at once (the status is known before the body), so `_get` keeps it if
+    it gives up on the worker while the body is read. `_fetch` makes one only for a reply that must keep its status."""
+    marked = _reply(url, status, headers, b"", route)
+    marked.headers[BODY_CUT] = "1"
+    cut = getattr(_FETCH, "cut", None)
+    if isinstance(cut, list):
+        cut.append(marked)
+    return marked
+
+
 def _get(target: str, accept: str, route: str, timeout: float, opener: Opener, page_url: str = "") -> Fetched:
     """GET `target` with the generic headers within `timeout` seconds in all (`_fetch`). One wall-clock deadline covers the
     whole fetch: connecting, the headers, every redirect hop and the body run in a daemon worker thread that the caller
     waits for at most `timeout` seconds. urllib's own timeout bounds each socket read only, so a server that drips its
     headers or stalls each hop would otherwise hold the fetch for as long as it likes. On overrun the result is `timeout`
-    without a body and the worker is cancelled: the flag it shares is set and the sockets it opened are shut down, so its
-    blocked read ends at once and it closes them itself. A worker still resolving, connecting or in a TLS handshake finishes
+    without a body, unless the status and headers already came and must be kept (an HTTP error, or a reply with a
+    challenge header: `_fetch` marks it `BODY_CUT`), and the worker is cancelled: the flag it shares is set and
+    the sockets it opened are shut down, so its blocked read ends at once and it closes them itself. A worker still resolving, connecting or in a TLS handshake finishes
     that step (bounded by the socket timeout), then closes the new connection without sending a request; it follows no
-    further redirect and reads no further body. Being a daemon thread it never keeps the process from exiting."""
+    further redirect and reads no further body. Being a daemon thread it never keeps the process from exiting.
+
+    Known gap: a reply whose headers themselves drip past the deadline (a 403 among them) ends as `timeout`, because its
+    status line is read with the headers and is not seen before they end; the chain then treats it as a failed direct
+    read, not as a refusal."""
     socks: list[socket.socket] = []
     done: list[Fetched] = []
+    cut: list[Fetched] = []  # a reply whose status and headers came before its body and must be kept (`_fetch`)
     cancelled = threading.Event()
 
     def work() -> None:
-        _FETCH.socks, _FETCH.cancelled = socks, cancelled
+        _FETCH.socks, _FETCH.cancelled, _FETCH.cut = socks, cancelled, cut
         try:
             done.append(_fetch(target, accept, route, timeout, opener, page_url))
         except BaseException:  # a worker never dies with a traceback; _fetch already turns every Exception into a reason
@@ -1066,35 +1089,50 @@ def _get(target: str, accept: str, route: str, timeout: float, opener: Opener, p
                 socket.socket.shutdown(sock, socket.SHUT_RDWR)  # the plain socket's call, also for a TLS socket
             except OSError:  # already closed
                 pass
-        return _no_reply(page_url or target, route, "timeout")
+        return cut[0] if cut else _no_reply(page_url or target, route, "timeout")
     return done[0]
 
 
 def _fetch(target: str, accept: str, route: str, timeout: float, opener: Opener, page_url: str = "") -> Fetched:
     """The fetch `_get` runs in its worker. An HTTP error status comes back with its body and headers (the failure rule
     needs them); every other failure is status 0 with a short reason, and a body cut by the deadline is dropped, not
-    judged. `page_url` names the page for a service route (the result's URL); without it the URL after redirects is
+    judged. An HTTP error reply, or another reply with a challenge header (`_challenge_header`), keeps its status and
+    headers even when its body breaks off or runs past the deadline: then it comes back without a body and marked
+    `BODY_CUT`, so a 403 or 429 stays a refusal (a wall, fail closed: `_refusal_wall`) and a challenge stays a bot
+    check, and neither becomes a timeout that the chain would hand to a reading service. A cut 404 or 410 keeps its status too
+    (gone). `page_url` names the page for a service route (the result's URL); without it the URL after redirects is
     recorded."""
     deadline = time.monotonic() + timeout
     req = urllib.request.Request(target, headers={"User-Agent": USER_AGENT, "Accept": accept, "Accept-Encoding": "identity"})
     try:
         with opener(req, timeout=timeout) as r:
-            raw = _read_body(r, deadline)
+            heads = {str(k).lower(): str(v) for k, v in r.headers.items()}
+            marked = None
+            if _challenge_header(heads):
+                marked = _cut_reply(page_url or r.geturl(), r.status, r.headers, route)
+            try:
+                raw = _read_body(r, deadline)
+            except Exception:
+                if marked is None:
+                    raise
+                raw = None
             if raw is None:
-                return _no_reply(page_url or target, route, "timeout")
+                return marked or _no_reply(page_url or target, route, "timeout")
             return _reply(page_url or r.geturl(), r.status, r.headers, raw, route)
     except _BadRedirect as e:
         return _no_reply(page_url or target, route, e.reason)
     except urllib.error.HTTPError as e:
         if 300 <= e.code < 400:
             return _no_reply(page_url or target, route, "redirect not followed")
+        url = page_url or e.filename or target
+        marked = _cut_reply(url, e.code, e.headers or {}, route)
         try:
             raw = _read_body(e, deadline)
-        except Exception:  # a broken error body is still an HTTP error reply
-            raw = b""
+        except Exception:  # a broken error body is still an HTTP error reply, marked as cut
+            raw = None
         if raw is None:
-            return _no_reply(page_url or target, route, "timeout")
-        return _reply(page_url or e.filename or target, e.code, e.headers or {}, raw, route)
+            return marked
+        return _reply(url, e.code, e.headers or {}, raw, route)
     except TimeoutError:
         return _no_reply(page_url or target, route, "timeout")
     except urllib.error.URLError as e:
@@ -2065,7 +2103,7 @@ def read(url: str, routes: dict[str, Route] = ROUTES, table: dict[str, Row] | No
     return Read(url, moved_to or (f.url if f is not None else url), "none", klass, verdict, None, False, "", tried, notes, f)
 
 
-# The services a caller may name for an explicit service read (`read_service`, the command's `--service`).
+# The services a caller may name for an explicit service read (`read_service`, the command `read_service.py`).
 SERVICE_ROUTES = frozenset({"jina"})
 _MARKDOWN_MARK = "\nMarkdown Content:"  # where Jina's header block ends and the page's text begins
 # A Jina `Warning:` line saying the target needs a captcha or a login, or blocked the reading (Jina writes "This page maybe
