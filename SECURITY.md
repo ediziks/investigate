@@ -10,7 +10,7 @@ Worth reporting, for example:
 - anything that could expose a credential, a token or the user's personal data;
 - a way past the rules the plugin promises to keep, such as reading through a login wall or a paywall.
 
-What happens next: you get a reply within 7 days. A confirmed problem is fixed, or gets a plan with a date, within 30 days, and the fix is released as a new version with a changelog entry. Details are made public after a fix ships, or after 90 days at the latest, in agreement with you; you are credited unless you ask not to be.
+This is a one-person side project, so there are no guaranteed response times. Every report is read and answered as soon as I can; a confirmed problem gets fixed first, released as a new version with a changelog entry, and made public once the fix is out, in agreement with you. You are credited unless you ask not to be.
 
 Only the newest release is supported. Other problems go to the [issue form](https://github.com/ediziks/investigate/issues/new/choose).
 

@@ -37,7 +37,9 @@ Restart Claude Code, then run `/investigate:investigate setup`. Setup checks whi
 
 The command reads `/investigate:investigate` because Claude Code names a plugin's skill as `plugin:skill`, and here both are called investigate.
 
-**Needs:** Claude Code on macOS or Linux. Python 3.11 or newer for the page reader. The Python that comes with macOS is older: install a newer one, for example `brew install python`. With an older Python the plugin still works and reads pages through a fallback route. For PDFs: `pdftotext` (the poppler package); without it a PDF is reported as not read. Everything else is optional.
+**Needs:** Claude Code. Tested on macOS; Linux should work, as it uses the same Unix tools, but is not tested yet. Windows is not supported yet: the page reader uses Unix-only process controls. Python 3.11 or newer for the page reader. The Python that comes with macOS is older: install a newer one, for example `brew install python`. With an older Python the plugin still works and reads pages through a fallback route. For PDFs: `pdftotext` (the poppler package); without it a PDF is reported as not read. Everything else is optional.
+
+**Optional tools make answers more complete.** Each adds routes: `gh` (GitHub with a higher request limit), `pdftotext` (PDFs), `yt-dlp` (YouTube subtitles), DeepWiki (how a GitHub project works). Without one, the parts of a question it would serve are marked "not checked" instead of read. The 15 side-by-side examples below were produced with all of them present (gh logged in, pdftotext, yt-dlp, and mcporter configured for Exa and Parallel); we have not measured a run without them.
 
 ## Use
 

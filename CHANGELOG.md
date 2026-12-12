@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0-preview.8 (2026-12-12)
+
+- Wording: the README says where the plugin is tested (macOS), that Linux should work but is untested and Windows is not supported yet; that the optional tools make answers more complete, and that the 15 side-by-side examples were produced with them present.
+- SECURITY.md no longer promises fixed response times: this is a one-person side project, and reports are answered as soon as possible.
+
 ## 1.1.0-preview.7 (2026-12-12)
 
 - DeepWiki is no longer bundled: setup offers to connect it, and connects it only on your yes. Exa search stays bundled.
