@@ -3,10 +3,6 @@
     "exa": {
       "type": "http",
       "url": "https://mcp.exa.ai/mcp?exaApiKey=${user_config.exa_api_key}"
-    },
-    "deepwiki": {
-      "type": "http",
-      "url": "https://mcp.deepwiki.com/mcp"
     }
   }
 }

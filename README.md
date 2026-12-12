@@ -8,7 +8,7 @@
 
 ## What you get
 
-- **What you install:** one plugin with three parts. A skill (the research method Claude follows when you ask it to investigate something), a page reader (Python scripts that fetch and convert pages), and two connectors (Exa search and DeepWiki). This README calls the whole package "the plugin".
+- **What you install:** one plugin with three parts. A skill (the research method Claude follows when you ask it to investigate something), a page reader (Python scripts that fetch and convert pages), and one connector (Exa search). Setup can also connect DeepWiki, if you want it. This README calls the whole package "the plugin".
 - **Sourced answers.** Every number, quote and date comes from a page that was opened in that run, with the link and the page's own date.
 - **Four kinds of answer:** a report, a fact check, a comparison, or a plain-words explanation.
 - **Any country, any language.** It works out which place the question is about, looks for that country's official sources and local communities, and answers in the language of the question.
@@ -197,19 +197,21 @@ What this means: use it for questions where being current, sourced and checked m
 - **Community threads:** the Hacker News search API (Algolia) and the Arctic Shift archive of Reddit. No Reddit login is used and none is asked for. X, LinkedIn and similar platforms have no route of their own: the plugin reads what is public and says "not checked" for the rest. It never logs in anywhere for you.
 - **YouTube:** search and subtitles through `yt-dlp`, if you have it installed. No login.
 - **Developer facts:** the GitHub API (through `gh` if you are logged in, else anonymously), context7 for library docs, pypistats.
-- **Bundled connectors:** Exa search (works without a key; a free key raises its limit) and DeepWiki (explanations of public GitHub repositories). Both are remote services; nothing is installed for them.
+- **Bundled connector:** Exa search (works without a key; a free key raises its limit), a remote service; nothing is installed for it.
+- **Optional connector:** DeepWiki (explanations of public GitHub repositories), a free remote service. Setup connects it only if you say yes.
+- **Local programs it may start:** Python for its own scripts; `pdftotext` and `pdfinfo` for PDFs, `yt-dlp` for YouTube, `gh` and `mcporter` when you have them; `ps` to watch the page converter's memory; `claude --version` when you build a problem report; `curl` for some reads; and, after your yes, the install commands setup suggests.
 - **Code during a run:** to answer some questions the plugin may run small programs or install a package inside a temporary work folder, and it says so in the answer. Anything outside that folder, global installs and settings changes need your yes.
 - **Scripts it runs:** the Python and shell scripts in `plugins/investigate/skills/investigate/scripts/`. They are plain source; read them.
 
 It never tries to get past a bot check, a captcha, a login wall or a paywall. A page that refuses automated reads with a bare HTTP 403 or 429 is reported as "not checked"; if the answer depends on it, the plugin offers to try a reading service (Jina) and does so only on your yes. Any page that shows a bot check, a login or anything else gets no such offer.
 
-More in [Privacy](PRIVACY.md).
+More in [Privacy](PRIVACY.md). What security scanners report about the plugin, and why, is in [Security](SECURITY.md).
 
 ## Reporting a problem
 
 `/investigate:investigate report` builds a short report on your machine: versions, which optional tools are present, and counts of page reads by route and outcome. It contains **no question, no answer, no page address and no site name** unless you add them. It shows you the whole text and a link that opens a pre-filled GitHub issue. Nothing is sent until you press submit yourself, and a GitHub issue is public.
 
-Reports are how the route table stays alive: sites change and routes break. Every report is read, and fixes that come from reports will be listed in the [changelog](CHANGELOG.md) with their issue numbers.
+Reports are how the route table stays alive: sites change and routes break. Every report is read, and fixes that come from reports will be listed in the [changelog](CHANGELOG.md) with their issue numbers. A security problem goes privately to the maintainer instead, as [Security](SECURITY.md) describes.
 
 ## Limits
 

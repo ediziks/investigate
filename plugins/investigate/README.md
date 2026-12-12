@@ -1,9 +1,46 @@
-# investigate
+# Investigate
 
-A research skill for Claude Code. It investigates a question across several sources, checks claims against the pages it opened, reads what people report in community threads, and says how sure it is and what it could not check.
+A research plugin for Claude Code. Ask it to research, fact-check, compare or explain something: it investigates the question across several sources, checks claims against the pages it opened, reads what people report in community threads, and tells you how sure it is and what it could not check. Every number, quote and date in an answer comes from a page opened in that run, with the link and the page's own date.
 
-Install: `claude plugin marketplace add ediziks/investigate`, then `claude plugin install investigate@investigate-tools`.
+**Works in Claude Code** (terminal, IDE and the desktop app's Code tab) on macOS and Linux. The page reader needs Python 3.11 or newer; with an older Python it falls back to a simpler reader. It is not built for claude.ai chat or Cowork, where its scripts cannot run.
 
-Run `/investigate:investigate <question>`, or `/investigate:investigate setup` to check and connect optional tools. `/investigate:investigate report` builds a problem report that you review and submit yourself; the plugin sends nothing on its own and has no analytics.
+## Install
 
-What it runs, sends and fetches, the measured results and the limits are in the repository's main README. Privacy: see PRIVACY.md in the repository.
+```sh
+claude plugin marketplace add ediziks/investigate
+claude plugin install investigate@investigate-tools
+```
+
+Then run `/investigate:investigate setup` once: it checks which optional tools are present, asks before every install, and changes nothing without your yes.
+
+## Try it
+
+```text
+/investigate:investigate is it true that we swallow eight spiders a year in our sleep?
+/investigate:investigate how long is a Let's Encrypt certificate valid now, and why did that change?
+/investigate:investigate quick what do Framework Laptop 13 owners report about its reliability?
+```
+
+Claude also starts it on its own when you ask it to research or fact-check something in depth. `/investigate:investigate report` builds a problem report on your machine that you review and submit yourself.
+
+## What it runs, sends and fetches
+
+It has no analytics and no telemetry, and sends nothing about you or your questions to its authors. A research run contacts only what the research needs:
+
+- **Web search and pages:** Claude Code's own WebSearch and WebFetch, and the pages a question needs, fetched directly by the bundled reader.
+- **Reading service:** `r.jina.ai` as a fallback for pages the direct fetch cannot read, and for a page that refused automated reads only when you say yes. The page address goes to that service.
+- **Archive copies:** the Internet Archive, when the live page cannot be read.
+- **Community threads:** the Hacker News search API (Algolia) and the Arctic Shift archive of Reddit, with no login.
+- **YouTube:** search and subtitles through `yt-dlp`, if you have it installed.
+- **Developer facts:** the GitHub API (through `gh` if you are logged in, else anonymously), context7, pypistats.
+- **Bundled connector:** Exa search, a remote service (works without a key; an optional key raises its limit). Setup can also connect DeepWiki, only if you say yes.
+- **Optional, only if present:** `gh` with your GitHub login; the `mcporter` tool with its own configuration, through which the reader can also ask the Parallel and Exa services for a page.
+- **Local programs it may start:** Python for its own scripts; `pdftotext` and `pdfinfo` for PDFs, `yt-dlp` for YouTube, `gh` and `mcporter` when you have them; `ps` to watch the page converter's memory; `claude --version` when you build a problem report; `curl` for some reads; and, after your yes, the install commands setup suggests.
+- **Code during a run:** to answer some questions it may run small programs or install a package inside a temporary work folder, and says so in the answer. Anything outside that folder, global installs and settings changes need your yes.
+- **Scripts:** the Python and shell scripts in `skills/investigate/scripts/`, plain source you can read.
+
+It never tries to get past a bot check, a captcha, a login wall or a paywall.
+
+**Context cost:** about 250 tokens in every session (the skill's name and description), and about 4,300 when the skill runs (measured with `claude plugin details`).
+
+Full documentation, the side-by-side results against plain Claude Code and the known limits: https://github.com/ediziks/investigate. Privacy: https://github.com/ediziks/investigate/blob/main/PRIVACY.md. Security reports, and what security scanners say about this plugin: https://github.com/ediziks/investigate/blob/main/SECURITY.md.

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0-preview.7 (2026-12-12)
+
+- DeepWiki is no longer bundled: setup offers to connect it, and connects it only on your yes. Exa search stays bundled.
+- The README inside the plugin folder, which is what an install gets, now says what the plugin runs, sends and fetches, where it works (Claude Code on macOS and Linux), three example prompts, and its context cost.
+- Setup's optional allow rules now cover only the plugin's own two reading scripts. The earlier examples for `curl` and `gh` matched any extra flags, which could write or upload files or act with your GitHub login.
+- New [SECURITY.md](SECURITY.md): how to report a security problem privately, and what a skill security scanner reports about the plugin, finding by finding.
+
 ## 1.1.0-preview.6 (2026-12-12)
 
 - Wording only: the README, the plugin description and the marketplace description call investigate a plugin throughout, and the README says what the plugin contains (a skill, a page reader and two connectors) and what the Routes line at the end of an answer means.
