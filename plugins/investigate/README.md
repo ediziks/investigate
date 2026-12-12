@@ -1,6 +1,6 @@
 # Investigate
 
-A research plugin for Claude Code. Ask it to research, fact-check, compare or explain something: it investigates the question across several sources, checks claims against the pages it opened, reads what people report in community threads, and tells you how sure it is and what it could not check. Every number, quote and date in an answer comes from a page opened in that run, with the link and the page's own date.
+A Claude Code plugin for research and fact-checking, with answers checked against their sources. Ask it to research, fact-check, compare or explain something: it investigates the question across several sources, checks claims against the pages it opened, reads what people report in community threads, and tells you how sure it is and what it could not check. Every number, quote and date in an answer comes from a page opened in that run, with the link and the page's own date.
 
 **Works in Claude Code** (terminal, IDE and the desktop app's Code tab). Tested on macOS; Linux should work but is not tested yet; Windows is not supported yet, because the page reader uses Unix-only process controls. The page reader needs Python 3.11 or newer; with an older Python it falls back to a simpler reader. It is not built for claude.ai chat or Cowork, where its scripts cannot run.
 

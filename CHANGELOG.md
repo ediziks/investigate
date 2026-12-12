@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-preview.10 (2026-12-12)
+
+- README: a plainer opening line with the headline result, and a "Questions people ask" section (what it is, how it differs from Claude Code's own web search, cost, data, safety, why it is not in Anthropic's directory, systems).
+
 ## 1.1.0-preview.9 (2026-12-12)
 
 - The reading-service read is its own script, `read_service.py`, outside the skill's pre-approved commands, so Claude Code asks you before it runs. It counts a page as read only on a plain `ok`; `ok WITH A WARNING` (for example a redirect to a login page) stays "not checked".

@@ -1,6 +1,8 @@
 # investigate
 
-**A research plugin for Claude Code.** It investigates a question across several sources, checks claims against the pages it opened, reads what people report in community threads, and tells you how sure it is and what it could not check.
+**A Claude Code plugin for research and fact-checking, with answers checked against their sources.** It investigates a question across several sources, checks each number, quote and date against the page it came from, reads what people report in community threads (Reddit, Hacker News), and tells you how sure it is and what it could not check.
+
+In 15 questions answered side by side and checked blind, the checker preferred its answers over plain Claude Code's on 14 (the checks split on the 15th), and found 5 wrong claims in its answers against 9 in plain Claude's, at about 3 times the cost. [The results and every answer](#plugin-against-plain-claude-code-15-questions).
 
 > Preview release (1.1.0 previews). It works, it is measured, and it has known limits. They are listed below.
 
@@ -214,6 +216,22 @@ More in [Privacy](PRIVACY.md). What security scanners report about the plugin, a
 `/investigate:investigate report` builds a short report on your machine: versions, which optional tools are present, and counts of page reads by route and outcome. It contains **no question, no answer, no page address and no site name** unless you add them. It shows you the whole text and a link that opens a pre-filled GitHub issue. Nothing is sent until you press submit yourself, and a GitHub issue is public.
 
 Reports are how the route table stays alive: sites change and routes break. Every report is read, and fixes that come from reports will be listed in the [changelog](CHANGELOG.md) with their issue numbers. A security problem goes privately to the maintainer instead, as [Security](SECURITY.md) describes.
+
+## Questions people ask
+
+**What is investigate?** A free, open-source (MIT) plugin for Claude Code that turns a research question into a sourced answer: it searches, opens the pages, checks the facts it cites against their text, and ends each answer with how sure it is, what it could not check, and the routes it used.
+
+**How is it different from Claude Code's own web search?** Claude Code can already search and fetch pages; investigate uses those tools too. It adds a method and a page reader: the reader keeps a page's own text, tables and dates instead of a model's summary, reports a page that refused or showed a bot check as "not checked" instead of guessing, and falls back to a dated archive copy. The skill tells Claude to take every number, quote and date from the page it opened, to look for counter-evidence, and to say what it could not verify. The side-by-side examples show where that helps and where it does not.
+
+**What does it cost?** In the 15 examples, about 3 times the usage of plain Claude Code and about 4 times the time. When it is not running it adds about 250 tokens to each session (its name and description).
+
+**Does it send my questions or data anywhere?** No analytics, no telemetry, nothing to its authors. A research run contacts only the services that research needs, listed in [What the plugin runs, sends and fetches](#what-the-plugin-runs-sends-and-fetches) and in [Privacy](PRIVACY.md).
+
+**Is it safe to install?** It is plain source you can read: Markdown instructions and Python and shell scripts. A skill security scanner flags some of that code; [Security](SECURITY.md) lists each finding and what the code does.
+
+**Is it in Anthropic's plugin directory?** No. Since November 2026 the directory accepts plugins with scripts only from organizations Anthropic has marked Verified, and investigate's page reader is a script. Install it from this repository, as shown in [Install](#install).
+
+**Which systems does it run on?** Claude Code on macOS (tested). Linux should work but is not tested yet; Windows is not supported yet.
 
 ## Limits
 
