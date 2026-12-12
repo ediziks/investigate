@@ -1,0 +1,67 @@
+{
+ "format": "thread-1",
+ "source": "reddit",
+ "url": "https://www.reddit.com/r/example/comments/abc123/made_up/",
+ "post_id": "abc123",
+ "title": "A made-up thread",
+ "author": "op_user",
+ "created": "2026-01-05T10:00Z",
+ "score": 120,
+ "body": "A made-up post body.",
+ "stated_count": 5,
+ "comments": [
+  {
+   "id": "f1",
+   "parent_id": null,
+   "author": "alice",
+   "score": 20,
+   "created": "2026-06-01T09:00Z",
+   "text": "I applied the FIX from the forum.",
+   "state": "live"
+  },
+  {
+   "id": "f2",
+   "parent_id": "f1",
+   "author": "bob",
+   "score": 8,
+   "created": "2026-06-01T09:10Z",
+   "text": "The patch helped me too.",
+   "state": "live"
+  },
+  {
+   "id": "f3",
+   "parent_id": "f1",
+   "author": "carol",
+   "score": 5,
+   "created": "2026-06-01T09:20Z",
+   "text": "Fixed it by rebooting.",
+   "state": "live"
+  },
+  {
+   "id": "f4",
+   "parent_id": null,
+   "author": "turk",
+   "score": 3,
+   "created": "2026-06-01T09:30Z",
+   "text": "Şişli'de, İstanbul: aynı sorun.",
+   "state": "live"
+  },
+  {
+   "id": "f5",
+   "parent_id": null,
+   "author": "dave",
+   "score": 1,
+   "created": "2026-06-01T09:40Z",
+   "text": "Nothing worked.",
+   "state": "live"
+  }
+ ],
+ "order": "score",
+ "site_ordered": 0,
+ "score_kind": "archived score",
+ "read_at": "2026-12-09T12:00Z",
+ "route": "reddit through the Arctic Shift archive",
+ "notes": [],
+ "failed_routes": [],
+ "cut_by_budget": false
+}

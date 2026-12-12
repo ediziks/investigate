@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0-preview.11 (2026-12-12)
+
+- Tests and CI: about 1,260 tests of the shipped scripts are now in the repository (`tests/`, run with `python -m pytest`) and run on Linux and macOS on every change, together with a check of the old-Python fallback and strict validation of the plugin and marketplace files. A Windows job shows what still breaks there without failing the run. The saved third-party pages some tests use are not published; those tests skip.
+- Dependabot keeps the CI's pinned actions current.
+- README: a CI badge and a "Check it before you install" section. SECURITY.md: GitHub code scanning (CodeQL) runs on every push.
+
 ## 1.1.0-preview.10 (2026-12-12)
 
 - README: a plainer opening line with the headline result, and a "Questions people ask" section (what it is, how it differs from Claude Code's own web search, cost, data, safety, why it is not in Anthropic's directory, systems).

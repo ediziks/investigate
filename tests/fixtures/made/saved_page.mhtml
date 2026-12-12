@@ -1,0 +1,40 @@
+From: <Saved by a browser>
+Snapshot-Content-Location: https://example.org/notes/cafe-hours
+Subject: =?utf-8?Q?Caf=C3=A9_opening_hours?=
+MIME-Version: 1.0
+Content-Type: multipart/related;
+	type="text/html";
+	boundary="----MultipartBoundary--made-fixture----"
+
+------MultipartBoundary--made-fixture----
+Content-Type: text/html; charset="windows-1252"
+Content-ID: <frame-main@made>
+Content-Transfer-Encoding: quoted-printable
+Content-Location: https://example.org/notes/cafe-hours
+
+<!DOCTYPE html>
+<html lang=3D"en"><head><meta charset=3D"windows-1252"><title>Caf=E9 openin=
+g hours</title>
+<script type=3D"application/ld+json">{"@type": "Article", "datePublished": =
+"2026-07-01"}</script></head>
+<body><h1>Caf=E9 opening hours</h1>
+<p>The caf=E9 on the corner opens at eight in the morning on weekdays and a=
+t nine on Saturdays. It is closed on Sundays
+and on public holidays, and the kitchen stops taking orders half an hour be=
+fore closing time every day.</p>
+<p>From 1 July 2026 the caf=E9 also opens on the first Sunday of each month=
+, from ten until four, with a shorter menu
+of soups, sandwiches and cakes. Prices stay the same: a coffee costs 2,80 a=
+nd a slice of apple cake 3,95.</p>
+<p>Groups of more than eight people are asked to book a table a day ahead b=
+y phone or at the counter.</p>
+</body></html>
+
+------MultipartBoundary--made-fixture----
+Content-Type: image/png
+Content-Transfer-Encoding: base64
+Content-Location: https://example.org/logo.png
+
+iVBORw0KGgo=
+
+------MultipartBoundary--made-fixture------

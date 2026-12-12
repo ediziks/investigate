@@ -1,0 +1,274 @@
+{
+ "format": "thread-1",
+ "source": "reddit",
+ "url": "https://www.reddit.com/r/example/comments/abc123/made_up/",
+ "post_id": "abc123",
+ "title": "A made-up thread",
+ "author": "op_user",
+ "created": "2026-01-05T10:00Z",
+ "score": 120,
+ "body": "A made-up post body.",
+ "stated_count": 45,
+ "comments": [
+  {
+   "id": "s0",
+   "parent_id": null,
+   "author": "user0",
+   "score": 30,
+   "created": "2026-04-01T10:00Z",
+   "text": "Made-up comment number 0.",
+   "state": "live"
+  },
+  {
+   "id": "s1",
+   "parent_id": "s0",
+   "author": "user1",
+   "score": 29,
+   "created": "2026-04-01T10:01Z",
+   "text": "Made-up comment number 1.",
+   "state": "live"
+  },
+  {
+   "id": "s2",
+   "parent_id": "s0",
+   "author": "user2",
+   "score": 28,
+   "created": "2026-04-01T10:02Z",
+   "text": "Made-up comment number 2.",
+   "state": "live"
+  },
+  {
+   "id": "s3",
+   "parent_id": null,
+   "author": "user3",
+   "score": 27,
+   "created": "2026-04-01T10:03Z",
+   "text": "Made-up comment number 3.",
+   "state": "live"
+  },
+  {
+   "id": "s4",
+   "parent_id": "s3",
+   "author": "user4",
+   "score": 26,
+   "created": "2026-04-01T10:04Z",
+   "text": "We need eurobonds now.",
+   "state": "live"
+  },
+  {
+   "id": "s5",
+   "parent_id": "s3",
+   "author": "user5",
+   "score": 25,
+   "created": "2026-04-01T10:05Z",
+   "text": "Made-up comment number 5.",
+   "state": "live"
+  },
+  {
+   "id": "s6",
+   "parent_id": null,
+   "author": "user6",
+   "score": 24,
+   "created": "2026-04-01T10:06Z",
+   "text": "Made-up comment number 6.",
+   "state": "live"
+  },
+  {
+   "id": "s7",
+   "parent_id": "s6",
+   "author": "user7",
+   "score": 23,
+   "created": "2026-04-01T10:07Z",
+   "text": "Made-up comment number 7.",
+   "state": "live"
+  },
+  {
+   "id": "s8",
+   "parent_id": "s6",
+   "author": "user8",
+   "score": 22,
+   "created": "2026-04-01T10:08Z",
+   "text": "Made-up comment number 8.",
+   "state": "live"
+  },
+  {
+   "id": "s9",
+   "parent_id": null,
+   "author": "user9",
+   "score": 21,
+   "created": "2026-04-01T10:09Z",
+   "text": "Made-up comment number 9.",
+   "state": "live"
+  },
+  {
+   "id": "s10",
+   "parent_id": "s9",
+   "author": "user10",
+   "score": 20,
+   "created": "2026-04-01T10:10Z",
+   "text": "Made-up comment number 10.",
+   "state": "live"
+  },
+  {
+   "id": "s11",
+   "parent_id": "s9",
+   "author": "user0",
+   "score": 19,
+   "created": "2026-04-01T10:11Z",
+   "text": "Made-up comment number 11.",
+   "state": "live"
+  },
+  {
+   "id": "s12",
+   "parent_id": null,
+   "author": "user1",
+   "score": 18,
+   "created": "2026-04-01T10:12Z",
+   "text": "Made-up comment number 12.",
+   "state": "live"
+  },
+  {
+   "id": "s13",
+   "parent_id": "s12",
+   "author": "user2",
+   "score": 17,
+   "created": "2026-04-01T10:13Z",
+   "text": "Made-up comment number 13.",
+   "state": "live"
+  },
+  {
+   "id": "s14",
+   "parent_id": "s12",
+   "author": "user3",
+   "score": 16,
+   "created": "2026-04-01T10:14Z",
+   "text": "Made-up comment number 14.",
+   "state": "live"
+  },
+  {
+   "id": "s15",
+   "parent_id": null,
+   "author": "user4",
+   "score": 15,
+   "created": "2026-04-01T10:15Z",
+   "text": "Made-up comment number 15.",
+   "state": "live"
+  },
+  {
+   "id": "s16",
+   "parent_id": "s15",
+   "author": "user5",
+   "score": 14,
+   "created": "2026-04-01T10:16Z",
+   "text": "Made-up comment number 16.",
+   "state": "live"
+  },
+  {
+   "id": "s17",
+   "parent_id": "s15",
+   "author": "user6",
+   "score": 13,
+   "created": "2026-04-01T10:17Z",
+   "text": "Made-up comment number 17.",
+   "state": "live"
+  },
+  {
+   "id": "s18",
+   "parent_id": null,
+   "author": "user7",
+   "score": 12,
+   "created": "2026-04-01T10:18Z",
+   "text": "Made-up comment number 18.",
+   "state": "live"
+  },
+  {
+   "id": "s19",
+   "parent_id": "s18",
+   "author": "user8",
+   "score": 11,
+   "created": "2026-04-01T10:19Z",
+   "text": "Made-up comment number 19.",
+   "state": "live"
+  },
+  {
+   "id": "s20",
+   "parent_id": "s18",
+   "author": "user9",
+   "score": 10,
+   "created": "2026-04-01T10:20Z",
+   "text": "Made-up comment number 20.",
+   "state": "live"
+  },
+  {
+   "id": "s21",
+   "parent_id": null,
+   "author": "user10",
+   "score": 9,
+   "created": "2026-04-01T10:21Z",
+   "text": "Made-up comment number 21.",
+   "state": "live"
+  },
+  {
+   "id": "s22",
+   "parent_id": "s21",
+   "author": "user0",
+   "score": 8,
+   "created": "2026-04-01T10:22Z",
+   "text": "Made-up comment number 22.",
+   "state": "live"
+  },
+  {
+   "id": "s23",
+   "parent_id": "s21",
+   "author": "user1",
+   "score": 7,
+   "created": "2026-04-01T10:23Z",
+   "text": "Made-up comment number 23.",
+   "state": "live"
+  },
+  {
+   "id": "s24",
+   "parent_id": null,
+   "author": "user2",
+   "score": 6,
+   "created": "2026-04-01T10:24Z",
+   "text": "Made-up comment number 24.",
+   "state": "live"
+  },
+  {
+   "id": "s25",
+   "parent_id": "s24",
+   "author": "user3",
+   "score": 5,
+   "created": "2026-04-01T10:25Z",
+   "text": "Made-up comment number 25.",
+   "state": "live"
+  },
+  {
+   "id": "s26",
+   "parent_id": "s24",
+   "author": "user4",
+   "score": 4,
+   "created": "2026-04-01T10:26Z",
+   "text": "Made-up comment number 26.",
+   "state": "live"
+  },
+  {
+   "id": "s27",
+   "parent_id": null,
+   "author": "user5",
+   "score": 3,
+   "created": "2026-04-01T10:27Z",
+   "text": "Made-up comment number 27.",
+   "state": "live"
+  }
+ ],
+ "order": "score",
+ "site_ordered": 0,
+ "score_kind": "archived score",
+ "read_at": "2026-12-09T12:00Z",
+ "route": "reddit through the Arctic Shift archive",
+ "notes": [],
+ "failed_routes": [],
+ "cut_by_budget": false
+}

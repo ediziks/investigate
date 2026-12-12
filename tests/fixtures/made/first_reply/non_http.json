@@ -1,0 +1,6 @@
+{
+  "about": "A redirect that leaves http(s): a phone app address.",
+  "replies": {
+    "https://example.org/open-in-app": {"status": 302, "headers": {"Location": "exampleapp://item/12345"}}
+  }
+}

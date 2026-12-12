@@ -1,0 +1,67 @@
+{
+ "format": "thread-1",
+ "source": "hn",
+ "url": "https://news.ycombinator.com/item?id=4242",
+ "post_id": "4242",
+ "title": "Made-up story",
+ "author": "poster",
+ "created": "2026-01-05T10:00Z",
+ "score": 77,
+ "body": "",
+ "stated_count": null,
+ "comments": [
+  {
+   "id": "t1",
+   "parent_id": null,
+   "author": "pg",
+   "score": null,
+   "created": "2026-02-01T09:05Z",
+   "text": "An early comment.",
+   "state": "live"
+  },
+  {
+   "id": "t2",
+   "parent_id": null,
+   "author": "dang",
+   "score": null,
+   "created": "2026-02-01T09:01Z",
+   "text": "A second comment, posted earlier.",
+   "state": "live"
+  },
+  {
+   "id": "r1",
+   "parent_id": "t1",
+   "author": "zed",
+   "score": null,
+   "created": "2026-02-01T09:30Z",
+   "text": "First reply in the site's order.",
+   "state": "live"
+  },
+  {
+   "id": "r2",
+   "parent_id": "t1",
+   "author": "amy",
+   "score": null,
+   "created": "2026-02-01T09:10Z",
+   "text": "Second reply.",
+   "state": "live"
+  },
+  {
+   "id": "r3",
+   "parent_id": "t1",
+   "author": "bob",
+   "score": null,
+   "created": "2026-02-01T09:20Z",
+   "text": "Third reply.",
+   "state": "live"
+  }
+ ],
+ "order": "site",
+ "site_ordered": 0,
+ "score_kind": "none",
+ "read_at": "2026-12-09T12:00Z",
+ "route": "hn official API",
+ "notes": [],
+ "failed_routes": [],
+ "cut_by_budget": false
+}

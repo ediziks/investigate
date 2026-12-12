@@ -1,0 +1,94 @@
+{
+ "format": "thread-1",
+ "source": "reddit",
+ "url": "https://www.reddit.com/r/example/comments/abc123/made_up/",
+ "post_id": "abc123",
+ "title": "A made-up thread",
+ "author": "op_user",
+ "created": "2026-01-05T10:00Z",
+ "score": 120,
+ "body": "A made-up post body.",
+ "stated_count": 8,
+ "comments": [
+  {
+   "id": "k1",
+   "parent_id": null,
+   "author": "screen_fan",
+   "score": 532,
+   "created": "2026-01-05T10:20Z",
+   "text": "The screen is the best part for drawing.",
+   "state": "live"
+  },
+  {
+   "id": "k2",
+   "parent_id": null,
+   "author": "battery_q",
+   "score": 900,
+   "created": "2026-01-05T10:10Z",
+   "text": "Battery life dropped after the update for me.",
+   "state": "live"
+  },
+  {
+   "id": "k3",
+   "parent_id": "k2",
+   "author": "fixer",
+   "score": 236,
+   "created": "2026-01-05T10:30Z",
+   "text": "Same here, a reset helped a bit.",
+   "state": "live"
+  },
+  {
+   "id": "k4",
+   "parent_id": "k2",
+   "author": "late_one",
+   "score": 40,
+   "created": "2026-01-05T11:30Z",
+   "text": "No change on mine.",
+   "state": "live"
+  },
+  {
+   "id": "k5",
+   "parent_id": "k2",
+   "author": "early_one",
+   "score": 40,
+   "created": "2026-01-05T11:00Z",
+   "text": "Mine is fine.",
+   "state": "live"
+  },
+  {
+   "id": "k6",
+   "parent_id": "k1",
+   "author": "loskiarman",
+   "score": 16,
+   "created": "2026-01-05T10:40Z",
+   "text": "Which pen do you use?",
+   "state": "live"
+  },
+  {
+   "id": "k7",
+   "parent_id": "k6",
+   "author": "matrixus",
+   "score": 5,
+   "created": "2026-01-05T10:50Z",
+   "text": "The first-party one, it pairs fine.",
+   "state": "live"
+  },
+  {
+   "id": "k8",
+   "parent_id": "k1",
+   "author": "op_user",
+   "score": 3,
+   "created": "2026-01-05T10:55Z",
+   "text": "Thanks, that is what I hoped.",
+   "state": "live"
+  }
+ ],
+ "order": "score",
+ "site_ordered": 0,
+ "score_kind": "archived score",
+ "read_at": "2026-12-09T12:00Z",
+ "route": "reddit through the Arctic Shift archive",
+ "notes": [],
+ "failed_routes": [],
+ "cut_by_budget": false
+}

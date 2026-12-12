@@ -1,0 +1,10 @@
+[["timestamp","original","statuscode","digest","mimetype"],
+["20261201080000","http://example.org/news","301","RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR","text/html"],
+["20261201080004","https://example.org/news","200","AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","text/html"],
+["20261201100000","http://www.example.org/news","301","WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","text/html"],
+["20261201100003","https://www.example.org/news","301","XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX","text/html"],
+["20261201100006","https://example.org/news","-","AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","warc/revisit"],
+["20261201110000","http://user@example.org/news","301","UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUU","text/html"],
+["20261201120000","http://example.org/news","-","RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR","warc/revisit"],
+["20261201120000","https://example.org./news","200","BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB","text/html"],
+["20261201160000","http://example.org/news","301","RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR","text/html"]]

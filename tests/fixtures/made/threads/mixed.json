@@ -1,0 +1,67 @@
+{
+ "format": "thread-1",
+ "source": "hn",
+ "url": "https://news.ycombinator.com/item?id=777",
+ "post_id": "777",
+ "title": "A made-up thread",
+ "author": "op_user",
+ "created": "2026-01-05T10:00Z",
+ "score": null,
+ "body": "A made-up post body.",
+ "stated_count": 5,
+ "comments": [
+  {
+   "id": "s1",
+   "parent_id": null,
+   "author": "u1",
+   "score": null,
+   "created": "2026-07-01T10:30Z",
+   "text": "Site's first.",
+   "state": "live"
+  },
+  {
+   "id": "s2",
+   "parent_id": null,
+   "author": "u2",
+   "score": null,
+   "created": "2026-07-01T10:00Z",
+   "text": "Site's second.",
+   "state": "live"
+  },
+  {
+   "id": "p_late",
+   "parent_id": null,
+   "author": "u3",
+   "score": null,
+   "created": "2026-07-01T12:00Z",
+   "text": "Posted last.",
+   "state": "live"
+  },
+  {
+   "id": "p_early",
+   "parent_id": null,
+   "author": "u4",
+   "score": null,
+   "created": "2026-07-01T09:00Z",
+   "text": "Posted first.",
+   "state": "live"
+  },
+  {
+   "id": "p_mid",
+   "parent_id": null,
+   "author": "u5",
+   "score": null,
+   "created": "2026-07-01T11:00Z",
+   "text": "Posted in between.",
+   "state": "live"
+  }
+ ],
+ "order": "mixed",
+ "site_ordered": 2,
+ "score_kind": "none",
+ "read_at": "2026-12-09T12:00Z",
+ "route": "hn official API, then Algolia",
+ "notes": [],
+ "failed_routes": [],
+ "cut_by_budget": false
+}

@@ -1,0 +1,76 @@
+{
+ "format": "thread-1",
+ "source": "reddit",
+ "url": "https://www.reddit.com/r/example/comments/abc123/made_up/",
+ "post_id": "abc123",
+ "title": "A made-up thread",
+ "author": "op_user",
+ "created": "2026-01-05T10:00Z",
+ "score": 120,
+ "body": "A made-up post body.",
+ "stated_count": 6,
+ "comments": [
+  {
+   "id": "m0",
+   "parent_id": null,
+   "author": "asker",
+   "score": 50,
+   "created": "2026-05-01T09:00Z",
+   "text": "What is the best sign a recession is coming?",
+   "state": "live"
+  },
+  {
+   "id": "m1",
+   "parent_id": "m0",
+   "author": "acct_a",
+   "score": 12,
+   "created": "2026-05-01T09:01Z",
+   "text": "Recession indicator",
+   "state": "live"
+  },
+  {
+   "id": "m2",
+   "parent_id": "m0",
+   "author": "acct_b",
+   "score": 9,
+   "created": "2026-05-01T09:02Z",
+   "text": "recession  indicator",
+   "state": "live"
+  },
+  {
+   "id": "m3",
+   "parent_id": "m0",
+   "author": "acct_a",
+   "score": 4,
+   "created": "2026-05-01T09:03Z",
+   "text": "Recession indicator",
+   "state": "live"
+  },
+  {
+   "id": "m4",
+   "parent_id": "m0",
+   "author": "acct_b",
+   "score": 2,
+   "created": "2026-05-01T09:04Z",
+   "text": "Recession indicator",
+   "state": "live"
+  },
+  {
+   "id": "m5",
+   "parent_id": "m0",
+   "author": "loner",
+   "score": 1,
+   "created": "2026-05-01T09:05Z",
+   "text": "Yield curve, mostly.",
+   "state": "live"
+  }
+ ],
+ "order": "score",
+ "site_ordered": 0,
+ "score_kind": "archived score",
+ "read_at": "2026-12-09T12:00Z",
+ "route": "reddit through the Arctic Shift archive",
+ "notes": [],
+ "failed_routes": [],
+ "cut_by_budget": false
+}

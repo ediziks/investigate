@@ -1,0 +1,5 @@
+[["timestamp","original","statuscode","digest","mimetype"],
+["20260301120000","https://example.org/cpi","200","AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","text/html"],
+["20260615120000","https://example.org/cpi","-","AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","warc/revisit"],
+["20261003120000","https://example.org/cpi","200","BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB","text/html"],
+["20261115120000","https://example.org/cpi","503","CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC","text/html"]]

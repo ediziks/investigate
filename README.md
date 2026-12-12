@@ -1,5 +1,7 @@
 # investigate
 
+[![CI](https://github.com/ediziks/investigate/actions/workflows/ci.yml/badge.svg)](https://github.com/ediziks/investigate/actions/workflows/ci.yml)
+
 **A Claude Code plugin for research and fact-checking, with answers checked against their sources.** It investigates a question across several sources, checks each number, quote and date against the page it came from, reads what people report in community threads (Reddit, Hacker News), and tells you how sure it is and what it could not check.
 
 In 15 questions answered side by side and checked blind, the checker preferred its answers over plain Claude Code's on 14 (the checks split on the 15th), and found 5 wrong claims in its answers against 9 in plain Claude's, at about 3 times the cost. [The results and every answer](#plugin-against-plain-claude-code-15-questions).
@@ -189,6 +191,15 @@ We publish the results that do not flatter the plugin too.
 How these were measured: questions drawn from real use of /investigate and from public question sets, answer keys written before the runs, graded by a separate model judge. The 60-question test ran on version 1.0, which still had some routes that are removed now. The 40 pages for the reader test were saved from earlier research runs.
 
 What this means: use it for questions where being current, sourced and checked matters. For a broad overview of a well-known topic, plain Claude is as good or better today. Closing that gap is the next version's main goal.
+
+## Check it before you install
+
+A plugin runs on your computer with your permissions, and fake Claude Code plugins that steal passwords have been found on GitHub. You can check this one in a few minutes:
+
+- **What it contains:** one skill (Markdown instructions), Python and shell scripts in `plugins/investigate/skills/investigate/scripts/`, and one remote connector (Exa search). No hooks, no background programs, no compiled files, and nothing is downloaded or run when you install it. After installing, `claude plugin details investigate` lists the same parts.
+- **What it pre-approves:** the skill lets Claude run its own reading and setup scripts without a prompt each time. Anything else, including the reading-service script and every install, asks you first.
+- **Tests:** about 1,260 tests of the scripts run on Linux and macOS on every change ([CI](https://github.com/ediziks/investigate/actions/workflows/ci.yml)); you can run them yourself with `python -m pytest`.
+- **Scans:** GitHub's code scanning (CodeQL) runs on every push. A skill security scanner flags some of the scripts; [Security](SECURITY.md) lists each finding and what the code does.
 
 ## What the plugin runs, sends and fetches
 

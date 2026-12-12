@@ -1,0 +1,16 @@
+{
+  "about": "Hand-made from the shape of a share link's first reply (made-up subreddit, share id and post id). The share address answers 301 with a relative Location; the post page then refuses a non-browser client.",
+  "replies": {
+    "https://www.reddit.com/r/examplesub/s/AbCdEf1234": {
+      "status": 301,
+      "headers": {
+        "Location": "/r/examplesub/comments/1x2y3z4/a_made_up_title/?share_id=Zz9Yy8Xx7Ww6&utm_content=1&utm_medium=android_app&utm_name=androidcss&utm_source=share&utm_term=1",
+        "Content-Type": "text/html; charset=utf-8"
+      }
+    },
+    "https://www.reddit.com/r/examplesub/comments/1x2y3z4/a_made_up_title/?share_id=Zz9Yy8Xx7Ww6&utm_content=1&utm_medium=android_app&utm_name=androidcss&utm_source=share&utm_term=1": {
+      "status": 403,
+      "headers": {"Content-Type": "text/html; charset=utf-8"}
+    }
+  }
+}

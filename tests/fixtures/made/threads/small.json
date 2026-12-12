@@ -1,0 +1,40 @@
+{
+ "format": "thread-1",
+ "source": "reddit",
+ "url": "https://www.reddit.com/r/example/comments/abc123/made_up/",
+ "post_id": "abc123",
+ "title": "A made-up thread",
+ "author": "op_user",
+ "created": "2026-01-05T10:00Z",
+ "score": 120,
+ "body": "A made-up post body.",
+ "stated_count": 2,
+ "comments": [
+  {
+   "id": "q1",
+   "parent_id": null,
+   "author": "alpha",
+   "score": 3,
+   "created": "2026-08-01T09:00Z",
+   "text": "One comment.",
+   "state": "live"
+  },
+  {
+   "id": "q2",
+   "parent_id": "q1",
+   "author": "beta",
+   "score": 1,
+   "created": "2026-08-01T09:05Z",
+   "text": "One reply.",
+   "state": "live"
+  }
+ ],
+ "order": "site",
+ "site_ordered": 0,
+ "score_kind": "points",
+ "read_at": "2026-12-09T12:00Z",
+ "route": "test",
+ "notes": [],
+ "failed_routes": [],
+ "cut_by_budget": false
+}

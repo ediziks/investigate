@@ -1,0 +1,7 @@
+{
+  "about": "A cookie-check loop: the page sends the client to a check address, which sends it back to the page.",
+  "replies": {
+    "https://example.org/a": {"status": 302, "headers": {"Location": "https://example.org/check?return=%2Fa"}},
+    "https://example.org/check?return=%2Fa": {"status": 302, "headers": {"Location": "/a"}}
+  }
+}

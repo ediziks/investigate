@@ -14,6 +14,10 @@ This is a one-person side project, so there are no guaranteed response times. Ev
 
 Only the newest release is supported. Other problems go to the [issue form](https://github.com/ediziks/investigate/issues/new/choose).
 
+## Code scanning and tests
+
+GitHub's code scanning (CodeQL, default setup for Python) runs on every push and once a week; its first run on 12 December 2026 found no alerts. About 1,260 tests of the scripts run on Linux and macOS on every change, in the repository's CI.
+
 ## What security scanners report
 
 Skill scanners are a good habit, and you may run one on this plugin. NVIDIA's SkillSpector (v2.13.4, static scan without its model pass, run on the plugin folder of this release) rates it **100 of 100, "DO_NOT_INSTALL"**, from five HIGH findings in three kinds. They are listed here with the code they point at, so you can judge them yourself:

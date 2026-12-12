@@ -1,0 +1,13 @@
+{
+  "about": "A page moved to another address with an absolute Location; the new address answers 200. The status of the first reply is set per test (301, 302, 307, 308).",
+  "replies": {
+    "https://example.org/old-page": {
+      "status": 301,
+      "headers": {"Location": "https://docs.example.org/new-page?id=42&utm_source=newsletter&page=2&fbclid=AbC123"}
+    },
+    "https://docs.example.org/new-page?id=42&utm_source=newsletter&page=2&fbclid=AbC123": {
+      "status": 200,
+      "headers": {"Content-Type": "text/html"}
+    }
+  }
+}

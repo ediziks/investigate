@@ -1,0 +1,76 @@
+{
+ "format": "thread-1",
+ "source": "reddit",
+ "url": "https://www.reddit.com/r/example/comments/abc123/made_up/",
+ "post_id": "abc123",
+ "title": "A made-up thread",
+ "author": "op_user",
+ "created": "2026-01-05T10:00Z",
+ "score": 120,
+ "body": "A made-up post body.",
+ "stated_count": 7,
+ "comments": [
+  {
+   "id": "a1",
+   "parent_id": null,
+   "author": "a",
+   "score": 10,
+   "created": "2026-03-01T08:00Z",
+   "text": "A live top-level comment.",
+   "state": "live"
+  },
+  {
+   "id": "p1",
+   "parent_id": null,
+   "author": "",
+   "score": null,
+   "created": "2026-03-01T08:05Z",
+   "text": "",
+   "state": "deleted"
+  },
+  {
+   "id": "b1",
+   "parent_id": "p1",
+   "author": "b",
+   "score": 7,
+   "created": "2026-03-01T08:10Z",
+   "text": "A reply under a deleted comment.",
+   "state": "live"
+  },
+  {
+   "id": "b2",
+   "parent_id": "p1",
+   "author": "b",
+   "score": 2,
+   "created": "2026-03-01T08:20Z",
+   "text": "Another reply under it.",
+   "state": "live"
+  },
+  {
+   "id": "o1",
+   "parent_id": "gone",
+   "author": "orphan",
+   "score": 1,
+   "created": "2026-03-01T08:30Z",
+   "text": "A reply whose parent was not given.",
+   "state": "live"
+  },
+  {
+   "id": "x1",
+   "parent_id": "a1",
+   "author": "",
+   "score": null,
+   "created": "2026-03-01T08:40Z",
+   "text": "",
+   "state": "deleted"
+  }
+ ],
+ "order": "site",
+ "site_ordered": 0,
+ "score_kind": "points",
+ "read_at": "2026-12-09T12:00Z",
+ "route": "test",
+ "notes": [],
+ "failed_routes": [],
+ "cut_by_budget": false
+}

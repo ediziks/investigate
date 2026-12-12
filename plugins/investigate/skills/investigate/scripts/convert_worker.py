@@ -16,8 +16,9 @@ the conversion; running out of memory there is a memory exit as anywhere. `--con
 converter with the same signature (tests only: a slow, hungry or crashing stand-in).
 
 The worker also protects itself, for when the parent cannot (it was killed, or it hangs): it caps its own memory where
-the system allows it (`resource.setrlimit`; macOS refuses, and then only the parent's watch holds), and a watch thread
-stops the worker with everything it started once its own deadline (`seconds` plus `GRACE`) passes or its parent is gone;
+the system allows it (`resource.setrlimit`; macOS refuses, and then only the parent's watch holds; Windows has no such
+limit, so there the cap is not applied), and a watch thread stops the worker with everything it started once its own
+deadline (`seconds` plus `GRACE`) passes or its parent is gone;
 in the second case it also removes its job folder (the page's body) when that folder is one the command made
 (`read_url-*`). An alarm a second later ends the process even when the watch thread cannot run.
 
@@ -31,7 +32,6 @@ import importlib.util
 import json
 import math
 import os
-import resource
 import shutil
 import signal
 import sys
@@ -74,8 +74,13 @@ def dates_of(f: pagelib.Fetched, converted: pagelib.Converted, today: str, notes
 
 def _cap_memory(max_bytes: object) -> None:
     """Cap this process's address space and data size at `max_bytes` where the system allows it; a refusal (macOS refuses
-    both) or a missing limit is ignored, the parent's watch still holds."""
+    both) or a missing limit is ignored, the parent's watch still holds. Windows has no `resource` module: there the cap
+    is not applied at all (imported here, not at the top, so the worker still loads there)."""
     if not isinstance(max_bytes, int) or isinstance(max_bytes, bool) or max_bytes <= 0:
+        return
+    try:
+        import resource
+    except ImportError:
         return
     for name in ("RLIMIT_AS", "RLIMIT_DATA"):
         try:

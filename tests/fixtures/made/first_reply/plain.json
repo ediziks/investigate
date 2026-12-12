@@ -1,0 +1,11 @@
+{
+  "about": "Replies that are not redirects: a page, two refusals, a missing page, a server error, and a 3xx without a Location.",
+  "replies": {
+    "https://example.org/page": {"status": 200, "headers": {"Content-Type": "text/html"}},
+    "https://example.org/forbidden": {"status": 403, "headers": {"Content-Type": "text/html"}},
+    "https://example.org/too-many": {"status": 429, "headers": {"Retry-After": "60"}},
+    "https://example.org/missing": {"status": 404, "headers": {}},
+    "https://example.org/broken": {"status": 503, "headers": {}},
+    "https://example.org/no-location": {"status": 302, "headers": {}}
+  }
+}

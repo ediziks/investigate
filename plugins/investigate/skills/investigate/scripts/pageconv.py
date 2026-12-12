@@ -15,6 +15,7 @@ Sections:
 
 from __future__ import annotations
 
+import html
 import io
 import math
 import json
@@ -436,7 +437,76 @@ def _runs_inline(attrs: list[tuple[str, str | None]]) -> bool:
     return kind == "module" or "nomodule" not in a
 
 
-class _ScriptText(HTMLParser):
+_RCDATA_NATIVE = hasattr(HTMLParser, "RCDATA_CONTENT_ELEMENTS")  # the parser itself reads title and textarea as text
+_RCDATA = ("textarea", "title")
+
+
+class SteadyHTMLParser(HTMLParser):
+    """`HTMLParser` that reads a page the same on every supported Python. CPython's 2025 parser fixes (3.13.4+, 3.14, and
+    the security releases of 3.9-3.12; the last Python 3.11 installers, such as 3.11.9 on macOS, lack them) read the
+    content of `title` and `textarea` as text with character references (RCDATA), and at the end of the input drop an
+    unfinished tag and keep the text of an open raw-text element. On an older parser this class does the same:
+
+      - after a `<title>` or `<textarea>` start tag (not `<x/>`), the content up to its end tag is one run of text, its
+        character references replaced (`_rcdata_text`, for a reader that keeps the text), so a `<script>` in it is no
+        script;
+      - at `close()`, an unfinished tag or end tag at the end is dropped (the old parser reads it as text one `<` at a
+        time, rescanning the rest each time: quadratic on a flood of `<title`), an unfinished comment, declaration or
+        processing instruction goes to its handler, and the text of a still open raw-text element is kept.
+
+    On a fixed parser it changes nothing."""
+
+    if not _RCDATA_NATIVE:
+        _rcdata = False  # the open raw-text element is title or textarea
+
+        def parse_starttag(self, i: int) -> int:
+            started: list[str] = []  # the start tag the parser reported, if any (it may read the markup as text instead)
+            own = self.handle_starttag
+            self.handle_starttag = lambda tag, attrs: (started.append(tag), own(tag, attrs))  # type: ignore[method-assign]
+            try:
+                k = super().parse_starttag(i)
+            finally:
+                del self.handle_starttag
+            if k >= 0 and started and started[0] in _RCDATA and not self.cdata_elem \
+                    and not self.rawdata[i:k].endswith("/>"):
+                self.set_cdata_mode(started[0])
+                self._rcdata = True
+            return k
+
+        def clear_cdata_mode(self) -> None:
+            super().clear_cdata_mode()
+            self._rcdata = False
+
+        def close(self) -> None:
+            raw = self.rawdata  # what `feed` left: from the first construct it could not finish
+            if self.cdata_elem:
+                self.rawdata = ""
+                if raw:
+                    self.handle_data(self._rcdata_text(raw))
+            elif raw.startswith("<") and len(raw) > 1:
+                if re.match(r"</?[a-zA-Z]", raw):
+                    self.rawdata = ""
+                elif raw.startswith("<!--"):
+                    self.rawdata = ""
+                    self.handle_comment(re.sub(r"(--!|--|-)\Z", "", raw[4:]))
+                elif raw.startswith("<?"):
+                    self.rawdata = ""
+                    self.handle_pi(raw[2:])
+                elif raw.startswith("<!"):
+                    self.rawdata = ""
+                    self.handle_comment(raw[2:])
+            super().close()
+
+        def _rcdata_text(self, data: str) -> str:
+            """`data` as a fixed parser gives it: inside title or textarea, character references replaced."""
+            return html.unescape(data) if self._rcdata and self.convert_charrefs else data
+    else:
+        def _rcdata_text(self, data: str) -> str:
+            """`data` as it is: the parser already replaced the character references."""
+            return data
+
+
+class _ScriptText(SteadyHTMLParser):
     """The first light pass over a page: collects the reveal calls (`_REVEAL_CALL`) in the text of each inline script
     element a browser runs (`_runs_inline`), and nowhere else. The parser keeps comments, attribute values and the raw text
     of other elements apart; `noscript` is raw text (a browser that runs scripts reads it so), `template` content is inert,
@@ -518,7 +588,7 @@ class _Open(NamedTuple):
     read: bool
 
 
-class _HtmlReader(HTMLParser):
+class _HtmlReader(SteadyHTMLParser):
     """Collects the visible text (tables row by row), the links with their text, the JSON-LD blocks and the title.
 
     Every parser event takes a unit of `work`; when the guard runs out, the event raises `_Stop`."""
@@ -699,6 +769,7 @@ class _HtmlReader(HTMLParser):
 
     def handle_data(self, data: str) -> None:
         self._tick()
+        data = self._rcdata_text(data)
         if self.ld_parts is not None:
             self.ld_parts.append(data)
             return

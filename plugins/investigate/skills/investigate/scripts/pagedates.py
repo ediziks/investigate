@@ -40,11 +40,11 @@ import urllib.parse
 from collections import deque
 from dataclasses import dataclass
 from datetime import date
-from html.parser import HTMLParser
 from pathlib import Path
 from typing import Callable, Iterable
 
 import pagelib
+from pageconv import SteadyHTMLParser
 
 __all__ = ["PageDate", "page_dates", "published_line"]
 
@@ -175,7 +175,7 @@ _META_VALUES = 100  # values kept per meta key (a forum page repeats dateModifie
 _TIMES = 1000  # <time> elements kept
 
 
-class _Scan(HTMLParser):
+class _Scan(SteadyHTMLParser):
     """Collects what dates are read from: the `<html lang>`, the values of each known meta key, each `<time datetime>`
     with its role (`published`, `updated` or "" for a bare one), and the text of each JSON-LD block."""
 

@@ -1,0 +1,7 @@
+{
+  "about": "Redirects that change only the spelling of the address: the scheme, the host's case, a leading www. and a trailing slash.",
+  "replies": {
+    "http://Example.org/docs": {"status": 301, "headers": {"Location": "https://www.example.org/docs/"}},
+    "https://www.example.org/docs/": {"status": 200, "headers": {}}
+  }
+}

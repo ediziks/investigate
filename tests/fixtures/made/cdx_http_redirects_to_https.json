@@ -1,0 +1,5 @@
+[["timestamp","original","statuscode","digest","mimetype"],
+["20240301120000","https://example.org/a","200","AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","text/html"],
+["20250110120000","http://example.org/a","301","RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR","text/html"],
+["20250601120000","http://example.org/a","301","RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR","text/html"],
+["20261130120000","http://example.org/a","301","RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR","text/html"]]
