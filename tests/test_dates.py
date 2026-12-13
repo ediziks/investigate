@@ -565,7 +565,7 @@ def test_a_huge_page_of_markup_is_scanned_within_a_bound():
     f = pagelib.Fetched("https://example.org/a", 200, {"content-type": "text/html"}, raw, "direct")
     start = time.monotonic()
     assert pagedates.page_dates(f, pagelib.Converted("", ""), FETCHED) == []
-    assert time.monotonic() - start < 4
+    assert time.monotonic() - start < 10  # about 2 s on a laptop; a quadratic scan of 8 MB would take minutes
 
 
 # ---- Fix round 2: microdata on page-like items, replies on short threads, pinned decisions, per-object inversion

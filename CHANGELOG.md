@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-preview.13 (2026-12-13)
+
+- Tests: a looser time bound for one speed test (scanning an 8 MB page for dates), which took just over 4 seconds on Windows with Python 3.11. No change to the plugin itself.
+
 ## 1.1.0-preview.12 (2026-12-13)
 
 - Windows: the page reader and the other shipped scripts now run on Windows. The worker that converts a page runs in its own process group there too and is stopped with its child processes when time or memory runs out; saved page files (`--file`) are read; output is written as UTF-8 so non-English pages do not fail on a Windows console.
