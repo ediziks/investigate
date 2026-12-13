@@ -35,3 +35,13 @@ def pytest_make_parametrize_id(config, val, argname):
         data = val.encode("utf-8", "surrogatepass") if isinstance(val, str) else val
         return f"{argname}-{len(val)}-{hashlib.sha256(data).hexdigest()[:10]}"
     return None
+
+
+@pytest.fixture
+def local_server_ok(monkeypatch):
+    """Let the reader's own fetches (`pagelib._open`) reach a test server on 127.0.0.1, and only that address: every other
+    private or local address is still refused (`pagelib.internal_address`, looked up at call time)."""
+    import pagelib
+
+    real = pagelib.internal_address
+    monkeypatch.setattr(pagelib, "internal_address", lambda address: address != "127.0.0.1" and real(address))

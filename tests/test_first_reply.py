@@ -305,13 +305,21 @@ def test_follow_never_asks_a_private_address_after_a_public_start(location, name
     assert r.end == "redirect to a private address"
 
 
-def test_a_private_start_may_follow_to_private_addresses(public_dns):
+@pytest.mark.parametrize("start", ["http://192.168.1.10/a", "http://localhost:8080/a", "http://LOCALHOST./a",
+                                   "http://127.0.0.1/a", "http://[::1]/a", "http://10.0.0.1/a", "http://169.254.169.254/x",
+                                   "http://[::ffff:0:7f00:1]/a", "https://intranet.example/", "https://mixed.example/start"])
+@pytest.mark.parametrize("follow", [False, True])
+def test_a_private_or_local_start_is_refused_and_never_asked(start, follow, public_dns):
+    public_dns.update({"intranet.example": ["10.0.0.2"], "mixed.example": [PUBLIC_IP, "127.0.0.1"], "localhost": ["127.0.0.1"]})
     asked = []
     def site(url):
         asked.append(url)
-        return fr.Reply(302, {"location": "http://10.0.0.9/b"}) if len(asked) == 1 else fr.Reply(200, {})
-    r = fr.check("http://192.168.1.10/a", site, follow=True)
-    assert len(asked) == 2 and r.end == "HTTP 200 (no redirect)"
+        return fr.Reply(200, {})
+    code, lines = run([start] + (["--follow"] if follow else []), site)
+    assert asked == [] and code == 2
+    assert field(lines, "status") == "refused: private or local address (not asked)"
+    assert field(lines, "requests") == "0"
+    assert field(lines, "end") == ("refused: private or local address (not asked)" if follow else None)
 
 
 def test_a_name_that_does_not_resolve_is_asked_and_fails_there(public_dns):
@@ -333,37 +341,13 @@ def test_credentials_in_a_location_are_never_printed_nor_asked():
     assert field(lines, "target") == "https://example.net/x?id=1"
 
 
-@pytest.mark.parametrize("address", ["64:ff9b::808:808", "::ffff:8.8.8.8", "2002:808:808::"])
+@pytest.mark.parametrize("address", ["64:ff9b::808:808", "::ffff:8.8.8.8", "2002:808:808::", "::ffff:0:808:808"])
 def test_an_embedded_public_ipv4_is_not_private(address):
     assert not fr._internal(address)
 
 
-def test_a_start_name_with_one_internal_record_is_still_guarded(public_dns):
-    public_dns["mixed.example"] = [PUBLIC_IP, "127.0.0.1"]
-    asked = []
-    def site(url):
-        asked.append(url)
-        return fr.Reply(302, {"location": "http://169.254.169.254/latest/meta-data/"})
-    r = fr.check("https://mixed.example/start", site, follow=True)
-    assert asked == ["https://mixed.example/start"]
-    assert r.end == "redirect to a private address"
-
-
-@pytest.mark.parametrize("start", ["http://localhost:8080/a", "http://LOCALHOST./a", "http://127.0.0.1/a",
-                                   "http://[::1]/a", "http://10.0.0.1/a"])
-def test_a_literal_private_or_localhost_start_switches_the_guard_off(start, public_dns):
-    asked = []
-    def site(url):
-        asked.append(url)
-        return fr.Reply(302, {"location": "http://169.254.169.254/x"}) if len(asked) == 1 else fr.Reply(200, {})
-    assert fr.check(start, site, follow=True).end == "HTTP 200 (no redirect)"
-    assert len(asked) == 2
-
-
-def test_a_start_name_resolving_only_to_private_addresses_is_still_guarded(public_dns):
-    public_dns["intranet.example"] = ["10.0.0.2"]
-    site = lambda url: fr.Reply(302, {"location": "http://10.0.0.3/"})
-    assert fr.check("https://intranet.example/", site, follow=True).end == "redirect to a private address"
+def test_there_is_no_switch_that_turns_the_guard_off():
+    assert not hasattr(fr, "guard_off")
 
 
 MALFORMED = [
@@ -464,7 +448,9 @@ class _Handler(BaseHTTPRequestHandler):
 
 
 @pytest.fixture
-def server():
+def server(local_server_ok, monkeypatch):
+    for name in ("http_proxy", "https_proxy", "all_proxy", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "no_proxy", "NO_PROXY"):
+        monkeypatch.delenv(name, raising=False)
     _Handler.seen = []
     srv = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -503,6 +489,31 @@ def test_one_deadline_bounds_the_whole_run(server):
     assert fr.main([server + "/slow", "--follow", "--timeout", "1"], out=out) == 2
     assert time.monotonic() - start < 2.5
     assert "timed out" in out.getvalue()
+
+
+def test_the_real_request_is_pinned_to_the_checked_address(monkeypatch):
+    """A name that resolves to loopback at the connect (whatever it resolved to at the check) is never connected to."""
+    monkeypatch.setattr(fr.pagelib, "resolve_host", lambda host: ["127.0.0.1"])
+    def refuse(*a, **kw):
+        raise AssertionError("a connection was opened")
+    monkeypatch.setattr(fr.socket, "create_connection", refuse)
+    reply = fr.ask("http://rebind.example.com/", timeout=5)
+    assert (reply.status, reply.error) == (0, "refused: private or local address")
+
+
+def test_the_real_request_uses_no_environment_or_system_proxy(server, monkeypatch):
+    """A proxy in the environment (or the system's settings) is not used: the request goes straight to the site's checked
+    address. The proxy here is a closed port; through it the request would fail."""
+    import socket
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        closed = s.getsockname()[1]
+    for name in ("http_proxy", "HTTP_PROXY", "https_proxy", "HTTPS_PROXY", "all_proxy", "ALL_PROXY"):
+        monkeypatch.setenv(name, f"http://127.0.0.1:{closed}")
+    port = server.rsplit(":", 1)[1]
+    monkeypatch.setattr(fr.pagelib, "resolve_host", lambda host: ["127.0.0.1"] if host == "pinned.example.com" else [])
+    assert fr.ask(f"http://pinned.example.com:{port}/refuse").status == 403
+    assert not any(isinstance(h, fr.urllib.request.ProxyHandler) and h.proxies for h in fr._Opener._opener.handlers)
 
 
 def test_ask_gives_up_at_its_deadline_even_when_the_opener_hangs():

@@ -831,11 +831,10 @@ def test_the_skill_allows_the_command():
     head = (Path(read_url.__file__).parents[1] / "SKILL.md").read_text(encoding="utf-8").split("---")[1]
     block = head.split("allowed-tools:\n", 1)[1].splitlines()
     allowed = [l.removeprefix("  - ") for l in block if l.startswith("  - ")]
-    # the reader and hn.py are pre-approved (the plugin's SKILL.md pre-approves more of its own scripts too); the reading
-    # service is NOT, so Claude Code asks the user before it runs
+    # the reader and hn.py are pre-approved (the plugin's SKILL.md pre-approves more of its own scripts too, among them the
+    # reading service since the owner made it always on, 2026-12-13)
     assert "Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/hn.py *)" in allowed
     assert "Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/read_url.py *)" in allowed
-    assert not any("read_service" in a for a in allowed)
 
 
 # ---- --file: a page the user saved from a browser
@@ -1178,8 +1177,9 @@ def test_m2_the_worker_passes_the_pdfinfo_note_on(tmp_path, monkeypatch, capsys)
     (folder / convert_worker.JOB).write_text(json.dumps(convert_worker.job(f, "pdf", today="2026-12-02")))
     (folder / convert_worker.BODY).write_bytes(PDF_BYTES)
     monkeypatch.setenv("PATH", str(tmp_path / "no-programs-here"))
-    helpers = Path(__file__).with_name("child_converters.py")
-    assert convert_worker.main([str(folder), "--converter", f"{helpers}:normal"]) == 0
+    import child_converters
+    monkeypatch.setattr(pagelib, "_convert", child_converters.normal)  # the worker looks its converter up at call time
+    assert convert_worker.main([str(folder)]) == 0
     notes = json.loads(capsys.readouterr().out)["notes"]
     assert "pdfinfo not installed: no PDF metadata dates" in notes
 

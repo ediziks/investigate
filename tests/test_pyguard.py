@@ -25,7 +25,7 @@ def _find(name: str) -> Path | None:
     return None
 
 
-SCRIPTS = [p for p in (_find(n) for n in ("read_url.py", "read_service.py", "first_reply.py", "thread.py")) if p]
+SCRIPTS = [p for p in (_find(n) for n in ("read_url.py", "read_service.py", "read_browser.py", "browser_setup.py", "first_reply.py", "thread.py")) if p]
 
 
 def _old_version() -> tuple[int, int] | None:

@@ -12,8 +12,8 @@ parent's process id, so a later command can sweep a folder both left behind (`re
 JSON object with `main`, `full`, `title`, `notes`, `facts` and `dates` (the page's dates, `dates_of`: read here, so the
 child's limits cover them and the command never scans a raw page), and the exit code is 0; any other exit code, or
 output that is not that object, is a crash. An error inside the dates step loses only the dates (none are given), never
-the conversion; running out of memory there is a memory exit as anywhere. `--converter FILE:FUNCTION` runs another
-converter with the same signature (tests only: a slow, hungry or crashing stand-in).
+the conversion; running out of memory there is a memory exit as anywhere. The worker takes no other argument and loads no
+code it is told about: it always converts with `pagelib._convert` (tests run their own copy of it with a stand-in).
 
 The worker also protects itself, for when the parent cannot (it was killed, or it hangs): it caps its own memory where
 the system allows it (`resource.setrlimit`; macOS refuses, and then only the parent's watch holds; Windows has no such
@@ -28,7 +28,6 @@ Standard library only, plus `pagelib` and `pagedates`.
 from __future__ import annotations
 
 import dataclasses
-import importlib.util
 import json
 import math
 import os
@@ -155,21 +154,12 @@ def from_json(raw: bytes) -> tuple[pagelib.Converted, list[pagedates.PageDate]] 
     return pagelib.Converted(main, full, title, notes, facts), [pagedates.PageDate(*d) for d in dates]
 
 
-def _converter(spec: str) -> pagelib.Converter:
-    """The function `FUNCTION` of the Python file `FILE` (spec `FILE:FUNCTION`)."""
-    path, _, name = spec.rpartition(":")
-    loaded = importlib.util.spec_from_file_location("child_converter", path)
-    module = importlib.util.module_from_spec(loaded)
-    loaded.loader.exec_module(module)
-    return getattr(module, name)
-
-
 def main(argv: list[str], guard: bool = False) -> int:
     """Convert the job in `argv[0]`; exit 0 with the JSON on standard output, 2 on a bad call, 3 when the converter gave
     no `Converted`, `MEMORY_EXIT` when it ran out of memory. An exception ends the process with Python's own exit code 1
     (the parent calls that a crash). With `guard` (when run as a program) the worker caps its memory, watches its
     deadline and its parent, and keeps its temp files in the job folder."""
-    if len(argv) not in (1, 3) or (len(argv) == 3 and argv[1] != "--converter"):
+    if len(argv) != 1:
         return 2
     folder = Path(argv[0])
     spec = json.loads((folder / JOB).read_text(encoding="utf-8"))
@@ -178,9 +168,8 @@ def main(argv: list[str], guard: bool = False) -> int:
         _cap_memory(spec.get("max_bytes"))
         tempfile.tempdir = str(folder)  # a converter's temp files (a PDF for pdftotext) go where the parent removes them
     f = pagelib.Fetched(spec["url"], spec["status"], spec["headers"], (folder / BODY).read_bytes(), spec["route"], spec["error"])
-    convert = _converter(argv[2]) if len(argv) == 3 else pagelib._convert
     try:
-        got = convert(f, spec["klass"])
+        got = pagelib._convert(f, spec["klass"])
         if not isinstance(got, pagelib.Converted):
             return 3
         got = pagelib.bounded(got, len(f.raw))  # the text a small body may expand to is bounded here, before the parent reads it

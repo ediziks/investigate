@@ -6,13 +6,13 @@ Usage:
   URL          an http:// or https:// address (a share link, a short link, any address that may redirect)
   --follow     ask again hop by hop while each reply is a redirect; stop at the first reply that is not one, at an
                address already asked (a loop), at a target that is not a plain http(s) address or carries a name or
-               password, at a private or internal address (unless the start itself is a literal private IP address or
-               localhost), or at the safety bound
+               password, at a private or internal address, or at the safety bound
   --timeout N  seconds the whole command may take, every request together (default 60)
 
 Output (a few lines, nothing saved; [...] only when it applies):
 url: <the address asked>
 status: redirect | no redirect | refused | not found | server error | redirect without a Location
+        | refused: private or local address (not asked)
         | redirect to a non-http address | redirect with credentials | redirect to an unusable address
         | redirect to a private address | redirect loop | redirect chain too long | no reply
         (HTTP <n> of the first reply; "first reply HTTP <n>" when the word is about a later hop)
@@ -38,9 +38,13 @@ One plain GET per address, with the reader's generic client name and no cookie, 
 the site's own answer to this client. A refusal (HTTP 401, 403, 429, ...) is reported as a refusal of this client, never
 as a broken link, and nothing more is asked of that address.
 
-Limits, accepted: the private-address check resolves a hop's name, and the request resolves it again, so a DNS answer
-that changes in between (rebinding) is not caught; no body is ever read, so such a hop yields only a status and headers.
-The name lookup of that check runs outside the run's deadline (the system resolver's own timeout bounds it).
+Private addresses: an address whose host is, or resolves to, a private or local address (loopback, private ranges,
+link-local, cloud metadata, their IPv6 and numeric forms) is never asked, as the start or as a hop: the start gives
+`refused: private or local address (not asked)` with no request, a hop `redirect to a private address`. The request
+itself uses the reader's opener (`pagelib._opener`): it connects only to the addresses checked at the connect, so a DNS
+answer that changes between the check and the request (rebinding) gains nothing, and it uses no proxy (neither the
+environment's nor the system's), so a name the local resolver does not know is not asked at all. Limit, accepted: the
+name lookup of the check runs outside the run's deadline (the system resolver's own timeout bounds it).
 
 Exit codes: 0 a reply came (any status); 2 no reply; 1 a usage error (one line).
 
@@ -272,53 +276,14 @@ def _resolve(host: str) -> list[str]:
         return []
 
 
-_NAT64 = ipaddress.ip_network("64:ff9b::/96")
-
-
-def _internal(address: str) -> bool:
-    """True for an address outside the public internet (not `is_global`, or multicast). An IPv6 address that carries an
-    IPv4 one (IPv4-mapped, IPv4-compatible, NAT64 `64:ff9b::/96`, 6to4) is judged by that IPv4 address."""
-    try:
-        ip = ipaddress.ip_address(address)
-    except ValueError:
-        return False
-    if ip.version == 6:
-        embedded = ip.ipv4_mapped or ip.sixtofour
-        if embedded is None and (ip in _NAT64 or int(ip) >> 32 == 0) and int(ip) > 1:  # :: and ::1 stay IPv6
-            embedded = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
-        if embedded is not None:
-            return _internal(str(embedded))
-    return not ip.is_global or ip.is_multicast
-
-
-def _host(url: str) -> str:
-    try:
-        return urllib.parse.urlsplit(url).hostname or ""
-    except ValueError:
-        return ""
+# The address checks live in pagelib (shared with read_browser.py); `_resolve` stays here and is looked up at call time.
+_internal = pagelib.internal_address
+_host = pagelib.url_host
 
 
 def private(url: str) -> bool:
-    """True when `url`'s host is, or resolves to, an address outside the public internet: loopback, private, link-local,
-    shared, reserved or multicast (any one of its addresses is enough). A name that does not resolve is not private."""
-    host = _host(url)
-    try:
-        return _internal(str(ipaddress.ip_address(host)))
-    except ValueError:
-        return any(_internal(a) for a in _resolve(host))
-
-
-def guard_off(url: str) -> bool:
-    """True when the address the user gave is itself a literal private IP address or `localhost`: then a chain may go to
-    private addresses. A start that is a name is always guarded, whatever it resolves to (a hostile name can carry one
-    public and one internal record)."""
-    host = _host(url)
-    if host.rstrip(".").lower() == "localhost":
-        return True
-    try:
-        return _internal(str(ipaddress.ip_address(host)))
-    except ValueError:
-        return False
+    """True when `url`'s host is, or resolves to, an address outside the public internet (`pagelib.private_url`)."""
+    return pagelib.private_url(url, lambda host: _resolve(host))
 
 
 def _one_line(text: str) -> str:
@@ -330,9 +295,10 @@ def _one_line(text: str) -> str:
 
 
 class _Opener:
-    """urllib's default handlers (the user's proxy settings included), no cookie store, and no redirect followed."""
+    """The reader's opener (`pagelib._opener`): connections pinned to the checked addresses, no proxy, no cookie store,
+    and no redirect followed."""
 
-    _opener = urllib.request.build_opener(pagelib._NoRedirect)
+    _opener = pagelib._opener(pagelib._NoRedirect)
 
     def __call__(self, req: urllib.request.Request, timeout: float) -> object:
         return self._opener.open(req, timeout=timeout)
@@ -361,6 +327,8 @@ def _ask_once(url: str, timeout: float, opener: Callable[..., object]) -> Reply:
     except urllib.error.HTTPError as e:
         with e:
             return Reply(int(e.code), {k.lower(): v for k, v in (e.headers or {}).items()})
+    except pagelib._BadRedirect as e:  # the pinned connection found a private or local address
+        return Reply(0, {}, e.reason)
     except TimeoutError:
         return Reply(0, {}, "timed out")
     except urllib.error.URLError as e:
@@ -424,7 +392,8 @@ def check(url: str, ask: Callable[[str], Reply], follow: bool = False) -> Result
     hops: list[Hop] = []
     asked: set[str] = set()
     current, end, result = url, "", None
-    unguarded = guard_off(url)
+    if private(url):  # never asked, whoever gave the address
+        return Result(url, [], PRIVATE_START, 0, end=PRIVATE_START if follow else "")
     while True:
         asked.add(_key(current))
         reply = ask(current)
@@ -455,7 +424,7 @@ def check(url: str, ask: Callable[[str], Reply], follow: bool = False) -> Result
             result.kind = "redirect chain too long"
             end = f"safety bound of {MAX_REQUESTS} requests reached at {printable(location)}"
             break
-        if not unguarded and private(location):
+        if private(location):
             result.kind = end = "redirect to a private address"
             break
         current = location
@@ -476,10 +445,15 @@ _NOTES = {
     "redirect to a private address": "the redirect points to a private or internal address; it was not "
                                      "asked",
 }
+PRIVATE_START = "refused: private or local address (not asked)"
+_NOTES[PRIVATE_START] = "the address is private or local; this tool never asks such an address"
 _CHAIN_WORDS = ("redirect loop", "redirect chain too long")
 
 
 def render(r: Result, follow: bool) -> list[str]:
+    if not r.hops:  # a private or local start: nothing was asked
+        lines = [f"url: {printable(r.asked)[:MAX_SHOWN]}", f"status: {r.kind}"] + ([f"end: {r.end}"] if follow else [])
+        return [_one_line(l) for l in lines + ["requests: 0", f"note: {_NOTES[r.kind]}"]]
     first = r.hops[0].reply
     if first.status == 0:
         shown = f"no reply ({first.error})"
@@ -562,7 +536,7 @@ def main(argv: list[str], ask: Callable[[str], Reply] | None = None, out: io.Tex
     send = ask or timed
     r = check(args.url, send, follow=args.follow)
     print("\n".join(render(r, args.follow)), file=out)
-    return 2 if r.hops[0].reply.status == 0 else 0
+    return 2 if not r.hops or r.hops[0].reply.status == 0 else 0
 
 
 if __name__ == "__main__":

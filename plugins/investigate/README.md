@@ -23,7 +23,8 @@ Claude also starts it on its own when you ask it to research or fact-check somet
 It has no analytics and no telemetry, and sends nothing about you or your questions to its authors. A research run contacts only what the research needs:
 
 - **Web search and pages:** Claude Code's own WebSearch and WebFetch, and the pages a question needs, fetched directly by the bundled reader.
-- **Reading service:** `r.jina.ai` as a fallback for pages the direct fetch cannot read, and for a page that refused automated reads only when you say yes. The page address goes to that service.
+- **Reading service:** `r.jina.ai`, as a fallback for pages the direct fetch cannot read, and for a page that refuses automated reads with a bare HTTP 403 or 429 (never one that shows a bot check, captcha, login or paywall). The page address goes to that service, without a separate question each time; the answer labels such a source.
+- **Browser fallback (optional):** only if you say yes in setup, Playwright and Chromium's headless shell (about 400 to 500 MB) go into one folder in your cache folder, nothing global. A page that shows a bot check then gets one plain load there, with the browser's own user agent and no stealth or solvers; if the wall is still there, it stays "not checked".
 - **Archive copies:** the Internet Archive, when the live page cannot be read.
 - **Community threads:** the Hacker News search API (Algolia) and the Arctic Shift archive of Reddit, with no login.
 - **YouTube:** search and subtitles through `yt-dlp`, if you have it installed.

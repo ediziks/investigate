@@ -464,7 +464,7 @@ class _Archive(BaseHTTPRequestHandler):
 
 
 @pytest.fixture
-def archive_server(monkeypatch):
+def archive_server(monkeypatch, local_server_ok):
     for name in ("http_proxy", "https_proxy", "all_proxy", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("no_proxy", "*")

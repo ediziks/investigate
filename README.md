@@ -50,7 +50,7 @@ The command reads `/investigate:investigate` because Claude Code names a plugin'
 - `gh`, logged in: GitHub issues, pull requests and releases at your own request limit (without it: anonymous, 60 requests an hour).
 - `yt-dlp`: YouTube subtitles.
 
-**Extras:** DeepWiki explains how a GitHub project works; a free Exa key raises the search limit; `mcporter`, set up for Exa and Parallel, gives the page reader two more fallback services.
+**Extras:** the browser fallback (set up once, about 400 to 500 MB) gives a page that shows a bot check one plain load in a headless browser; DeepWiki explains how a GitHub project works; a free Exa key raises the search limit; `mcporter`, set up for Exa and Parallel, gives the page reader two more fallback services.
 
 The 15 side-by-side examples below were produced with all of these present (gh logged in, pdftotext, yt-dlp, and mcporter configured for Exa and Parallel); we have not measured a run without them.
 
@@ -207,7 +207,7 @@ A plugin runs on your computer with your permissions, and fake Claude Code plugi
 
 - **What it contains:** one skill (Markdown instructions), Python and shell scripts in `plugins/investigate/skills/investigate/scripts/`, and one remote connector (Exa search). No hooks, no background programs, no compiled files, and nothing is downloaded or run when you install it. After installing, `claude plugin details investigate` lists the same parts.
 - **What it pre-approves:** the skill lets Claude run its own reading and setup scripts without a prompt each time. Anything else, including the reading-service script and every install, asks you first.
-- **Tests:** about 1,270 tests of the scripts run on Linux, macOS and Windows on every change ([CI](https://github.com/ediziks/investigate/actions/workflows/ci.yml)); you can run them yourself with `python -m pytest`.
+- **Tests:** about 1,450 tests of the scripts run on Linux, macOS and Windows on every change ([CI](https://github.com/ediziks/investigate/actions/workflows/ci.yml)); you can run them yourself with `python -m pytest`.
 - **Scans:** GitHub's code scanning (CodeQL) runs on every push. A skill security scanner flags some of the scripts; [Security](SECURITY.md) lists each finding and what the code does.
 
 ## What the plugin runs, sends and fetches
@@ -215,7 +215,8 @@ A plugin runs on your computer with your permissions, and fake Claude Code plugi
 **It has no analytics and no telemetry.** It sends nothing about you or your questions to its authors. A research run contacts only what the research needs:
 
 - **Web search and pages:** Claude Code's own WebSearch and WebFetch, and the pages you ask about, fetched directly by the bundled reader.
-- **Reading service:** `r.jina.ai` as a fallback for pages the direct fetch cannot read, and for a page that refused automated reads only when you say yes (see below). The page address goes to that service.
+- **Reading service:** `r.jina.ai`, as a fallback for pages the direct fetch cannot read, and for a page that refuses automated reads with a bare HTTP 403 or 429 (see below). The page address goes to that service, without a separate question each time.
+- **Browser fallback (optional, set up once):** only if you say yes in setup, it installs Playwright (a pinned, hash-checked version) and Chromium's headless shell, about 400 to 500 MB, into one folder (`~/.cache/investigate/browser`; on Windows `%LOCALAPPDATA%\investigate\browser`); nothing global, and deleting that folder undoes it. After that, a page that shows a bot check gets one plain load in that browser, with the browser's own user agent: no stealth, no clicks, no solvers. If the loaded page still shows a wall, it stays "not checked". The page is loaded from your machine, so its address goes only to that site and the sites the page itself loads from; local and private network addresses are refused. Tested on macOS, Linux and Windows. On a Linux system without Chromium's system libraries, the read ends as a browser error; setup does not install them, because that needs `sudo`.
 - **Optional, only if you set it up:** the GitHub command line (`gh`), which uses your GitHub login for GitHub requests and raises the request limit. If you already have a tool or connector for some platform, the plugin may use it. If the `mcporter` tool is on your machine with its own configuration, the reader can also ask the Parallel and Exa services for a page; otherwise those routes are skipped.
 - **Archive copies:** the Internet Archive, when the live page cannot be read. The copy is labelled with its date.
 - **Community threads:** the Hacker News search API (Algolia) and the Arctic Shift archive of Reddit. No Reddit login is used and none is asked for. X, LinkedIn and similar platforms have no route of their own: the plugin reads what is public and says "not checked" for the rest. It never logs in anywhere for you.
@@ -226,8 +227,9 @@ A plugin runs on your computer with your permissions, and fake Claude Code plugi
 - **Local programs it may start:** Python for its own scripts; `pdftotext` and `pdfinfo` for PDFs, `yt-dlp` for YouTube, `gh` and `mcporter` when you have them; `ps` to watch the page converter's memory; `claude --version` when you build a problem report; `curl` for some reads; and, after your yes, the install commands setup suggests.
 - **Code during a run:** to answer some questions the plugin may run small programs or install a package inside a temporary work folder, and it says so in the answer. Anything outside that folder, global installs and settings changes need your yes.
 - **Scripts it runs:** the Python and shell scripts in `plugins/investigate/skills/investigate/scripts/`. They are plain source; read them.
+- **Stop hook (unattended runs only):** when Claude is about to stop, `stop_guard.py` checks whether the run is unattended (`claude -p`, a script, or `INVESTIGATE_UNATTENDED=1`). It finds that out from one field of the session's own transcript on your machine (`entrypoint`), and reads nothing else from it. In an unattended run it asks Claude once to finish the answer when it would otherwise end with no answer, on a question, or waiting for a background task nobody will see. In an interactive chat it never blocks, and `INVESTIGATE_UNATTENDED=0` turns it off. Any error lets the stop through.
 
-It never tries to get past a bot check, a captcha, a login wall or a paywall. A page that refuses automated reads with a bare HTTP 403 or 429 is reported as "not checked"; if the answer depends on it, the plugin offers to try a reading service (Jina) and does so only on your yes. The reading-service read is its own script, `read_service.py`, which is not pre-approved, so Claude Code also asks you before it runs. Any page that shows a bot check, a login or anything else gets no such offer.
+It never tries to get past a bot check, a captcha, a login wall or a paywall. A page that refuses automated reads with a bare HTTP 403 or 429, and sends nothing else, is read through a reading service (Jina) when it matters to the answer, without asking each time; the answer labels that source "read through a reading service". If the service does not return the page cleanly, the page stays "not checked". Any page that shows a bot check, a captcha, a login or a paywall is never sent there. If you set up the browser fallback, a page with a bot check gets one plain load in it; if the wall is still there, or the page shows a captcha, a login or a paywall, it is reported as "not checked".
 
 More in [Privacy](PRIVACY.md). What security scanners report about the plugin, and why, is in [Security](SECURITY.md).
 
@@ -244,6 +246,8 @@ Reports are how the route table stays alive: sites change and routes break. Ever
 **How is it different from Claude Code's own web search?** Claude Code can already search and fetch pages; investigate uses those tools too. It adds a method and a page reader: the reader keeps a page's own text, tables and dates instead of a model's summary, reports a page that refused or showed a bot check as "not checked" instead of guessing, and falls back to a dated archive copy. The skill tells Claude to take every number, quote and date from the page it opened, to look for counter-evidence, and to say what it could not verify. The side-by-side examples show where that helps and where it does not.
 
 **What does it cost?** In the 15 examples, about 3 times the usage of plain Claude Code and about 4 times the time. When it is not running it adds about 250 tokens to each session (its name and description).
+
+**Can I run it from a script or `claude -p`?** Yes. An unattended run always ends with an answer: if Claude would stop on a question, with no answer, or waiting for a background task, a stop hook asks it once to finish with what it has and to say what it could not check. Set `INVESTIGATE_UNATTENDED=0` to turn that off.
 
 **Does it send my questions or data anywhere?** No analytics, no telemetry, nothing to its authors. A research run contacts only the services that research needs, listed in [What the plugin runs, sends and fetches](#what-the-plugin-runs-sends-and-fetches) and in [Privacy](PRIVACY.md).
 

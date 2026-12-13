@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.0-preview.14 (2026-12-13)
+
+- Unattended runs end with an answer: a stop hook (`stop_guard.py`) asks Claude once to finish when a `claude -p` or scripted run would end with no answer, on a question, or waiting for a background task. It never blocks an interactive chat; `INVESTIGATE_UNATTENDED=0` turns it off.
+- Reading service always on for plain refusals: a page that refuses automated reads with a bare HTTP 403 or 429, and matters to the answer, is read through the reading service (Jina) without a separate yes, and the answer labels that source. Pages with a bot check, captcha, login or paywall are still never sent there. README and PRIVACY updated to match.
+- Browser fallback (optional, set up once): `browser_setup.py` installs Playwright and Chromium's headless shell (about 400 to 500 MB) into one cache folder after the user's yes. A page that shows a bot check then gets one plain load in that browser (its own user agent, no stealth, no clicks, no solvers, private addresses refused); if the wall is still there, the page stays "not checked". README, PRIVACY and setup updated.
+- Reader safety: the page reader and the first-reply check refuse private and local network addresses, at the start and on every redirect, and connect only to the address they checked (no DNS rebinding). Direct reads use no environment or system proxy; the reading service and the archive still do, so on a proxy-only network those two keep working.
+- Short pages: a very small page is held as a "short page" while the other routes are tried; its own text is used, with a warning, only if they all fail. Block, consent, error and maintenance pages fall back as before.
+- Image alt text is kept in the page text as "[image: …]".
+- The page converter no longer has a test-only option to load a converter from a file.
+- SECURITY.md: the scanner table is updated for this release (ten HIGH findings in four kinds, each with the code it points at), and the test count is about 1,450.
+
 ## 1.1.0-preview.13 (2026-12-13)
 
 - Tests: a looser time bound for one speed test (scanning an 8 MB page for dates), which took just over 4 seconds on Windows with Python 3.11. No change to the plugin itself.

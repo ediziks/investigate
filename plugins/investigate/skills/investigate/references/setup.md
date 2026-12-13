@@ -16,6 +16,8 @@ Go through the missing tools in this order: `gh`, `pdftotext`, `yt-dlp`. For eac
 3. Run it only after the user says yes. A global install, `sudo`, or anything placed on PATH always needs this yes.
 4. Verify it with check.sh again.
 
+**Browser fallback** (optional, once): `read_browser.py` reads a page that shows a bot check in a plain headless browser, one try, never getting past the wall; once it is set up, the research steps use it without asking. If check.sh's `browser` row is not ok, say so in one line: it installs Playwright (a pinned, hash-checked version) and Chromium's headless shell (about 400 to 500 MB) into one folder in the user's cache folder, nothing global, and deleting that folder undoes it. Only after the user says yes, run `python3 ${CLAUDE_SKILL_DIR}/scripts/browser_setup.py` (a separate command, so Claude Code asks before it runs; the download can take minutes: give the command a long timeout), then verify with check.sh. Without the yes, never run it. It works on macOS, Linux and Windows. On Linux, Chromium also needs some system libraries; a minimal system may lack them, and then a read ends as `browser error`. Setup never installs them (that needs `sudo`): tell the user that `sudo ~/.cache/investigate/browser/venv/bin/python -m playwright install-deps chromium`, run by them in their own terminal, adds them, or that the plugin works without the browser.
+
 ## 3. Connect accounts (each one optional)
 
 For each route below, say what it adds, what account it needs, and any risk. Then guide the user one step at a time, and verify with a real read before you call it working.

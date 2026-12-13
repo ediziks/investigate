@@ -17,6 +17,7 @@ import pytest
 if not hasattr(signal, "SIGHUP"):  # Windows: no process groups, SIGHUP or SIGALRM; its paths are in test_windows_compat
     pytest.skip("Unix process groups and signals", allow_module_level=True)
 
+import child_converters
 import pagelib
 import read_url
 from conftest import page
@@ -29,7 +30,7 @@ URL = "https://example.org/x"
 def child(name, tmp_path, **limits):
     """A child converter that runs the test converter `name`, its temp folders under `tmp_path / "tmp"`."""
     (tmp_path / "tmp").mkdir(exist_ok=True)
-    return read_url.ChildConverter(converter=f"{HELPERS}:{name}", tmp_root=tmp_path / "tmp", **limits)
+    return child_converters.child_converter(name, tmp_path / "workers", tmp_root=tmp_path / "tmp", **limits)
 
 
 def html(raw=ARTICLE, url=URL, headers=None):
@@ -151,7 +152,8 @@ def run_worker(folder, converter, wait):
     """Run the worker on `folder` with the test converter `converter` (its own session, as the parent starts it); its exit
     code (minus the signal number that ended it) and the seconds it ran. The group is killed afterwards in any case."""
     start = time.monotonic()
-    proc = subprocess.Popen([sys.executable, "-I", str(read_url.WORKER), str(folder), "--converter", f"{HELPERS}:{converter}"],
+    test_worker = child_converters.worker(converter, folder.parent / "workers")
+    proc = subprocess.Popen([sys.executable, "-I", str(test_worker), str(folder)],
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     try:
         code = proc.wait(timeout=wait)
@@ -290,7 +292,7 @@ folder.mkdir()
 f = pagelib.Fetched("https://example.org/x", 200, {"content-type": "text/html"}, b"<p>x</p>", "direct")
 (folder / convert_worker.JOB).write_text(json.dumps(convert_worker.job(f, "html", seconds=20)))
 (folder / convert_worker.BODY).write_bytes(f.raw)
-p = subprocess.Popen([sys.executable, "-I", sys.argv[3], str(folder), "--converter", sys.argv[4]], stdout=subprocess.DEVNULL,
+p = subprocess.Popen([sys.executable, "-I", sys.argv[3], str(folder)], stdout=subprocess.DEVNULL,
                      stderr=subprocess.DEVNULL, start_new_session=True)
 print(p.pid, flush=True)
 time.sleep(1)
@@ -300,7 +302,8 @@ time.sleep(1)
 def test_the_worker_stops_when_its_parent_is_gone(tmp_path):
     folder = tmp_path / "read_url-test"
     scripts = Path(read_url.__file__).parent
-    out = subprocess.run([sys.executable, "-c", STARTER, str(scripts), str(folder), str(read_url.WORKER), f"{HELPERS}:sleeps"],
+    test_worker = child_converters.worker("sleeps", tmp_path / "workers")
+    out = subprocess.run([sys.executable, "-c", STARTER, str(scripts), str(folder), str(test_worker)],
                          capture_output=True, text=True, timeout=10).stdout
     worker = int(out)
     try:
@@ -314,11 +317,11 @@ DRIVER = """
 import sys
 from pathlib import Path
 sys.path[:0] = [sys.argv[1], sys.argv[2]]
-import pagelib, read_url
-pid_file, tmp_root, helpers = sys.argv[3], sys.argv[4], sys.argv[5]
+import child_converters, pagelib, read_url
+pid_file, tmp_root = sys.argv[3], sys.argv[4]
 def direct(url, timeout=None):
     return pagelib.Fetched(url, 200, {"content-type": "text/html"}, pid_file.encode(), "direct")
-convert = read_url.ChildConverter(converter=helpers + ":sleeps_with_pid", tmp_root=Path(tmp_root))
+convert = child_converters.child_converter("sleeps_with_pid", Path(tmp_root).parent / "workers", tmp_root=Path(tmp_root))
 sys.exit(read_url.main(["https://example.org/x", "--dir", tmp_root + "/pages"], routes={"direct": direct}, convert=convert,
                        env={}, handle_signals=True))
 """
@@ -329,7 +332,10 @@ def test_a_signal_to_the_command_leaves_no_worker_and_no_temp_folder(tmp_path, s
     pid_file, tmp_root = tmp_path / "worker.pid", tmp_path / "tmp"
     tmp_root.mkdir()
     scripts = Path(read_url.__file__).parent
-    proc = subprocess.Popen([sys.executable, "-c", DRIVER, str(scripts), str(HELPERS.parent), str(pid_file), str(tmp_root), str(HELPERS)],
+    # The driver may inherit the signal ignored (pytest run under nohup or from a background shell), and the command keeps
+    # an ignored signal ignored on purpose (`test_an_ignored_signal_stays_ignored`): reset it so the test sends a live one.
+    driver = f"import signal; signal.signal({int(signum)}, signal.SIG_DFL)\n" + DRIVER
+    proc = subprocess.Popen([sys.executable, "-c", driver, str(scripts), str(HELPERS.parent), str(pid_file), str(tmp_root)],
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     worker = None
     try:
@@ -367,7 +373,7 @@ def test_a_command_started_under_nohup_ignores_sighup_and_still_stops_on_sigterm
     tmp_root.mkdir()
     scripts = Path(read_url.__file__).parent
     ignoring = "import signal; signal.signal(signal.SIGHUP, signal.SIG_IGN)\n" + DRIVER
-    proc = subprocess.Popen([sys.executable, "-c", ignoring, str(scripts), str(HELPERS.parent), str(pid_file), str(tmp_root), str(HELPERS)],
+    proc = subprocess.Popen([sys.executable, "-c", ignoring, str(scripts), str(HELPERS.parent), str(pid_file), str(tmp_root)],
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     worker = None
     try:
@@ -400,6 +406,21 @@ def test_an_error_in_the_dates_step_keeps_the_page(tmp_path):
 def test_a_dates_step_out_of_memory_is_still_a_memory_limit(tmp_path):
     assert stopped(child("dates_hungry", tmp_path)) == "memory limit"
     no_temp_left(tmp_path)
+
+
+def test_the_shipped_worker_loads_no_converter_it_is_told_about(tmp_path):
+    """No `--converter FILE:FUNCTION` (or any other) way to make the shipped worker run code from a file it is given: an
+    extra argument is a bad call (exit 2) before the job is read, and the command offers no such option either."""
+    import inspect
+
+    import convert_worker
+    folder = job_folder(tmp_path, seconds=None)
+    planted = tmp_path / "planted.py"
+    planted.write_text("raise SystemExit(99)\n", encoding="utf-8")
+    assert convert_worker.main([str(folder), "--converter", f"{planted}:x"]) == 2
+    assert "converter" not in inspect.signature(read_url.ChildConverter).parameters
+    worker_text = Path(convert_worker.__file__).read_text(encoding="utf-8")
+    assert "spec_from_file_location" not in worker_text and "exec_module" not in worker_text
 
 
 def test_the_worker_catches_a_dates_fault_in_process(tmp_path, monkeypatch, capsys):

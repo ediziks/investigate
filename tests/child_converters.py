@@ -1,4 +1,4 @@
-"""Test-only converters for the conversion child process (`convert_worker.py --converter <this file>:<name>`).
+"""Test-only converters for the conversion child process (run through `worker(name, folder)`, a test copy of the worker).
 
 Each takes `(f, klass)` like `pagelib._convert`. They stand in for a slow, memory-hungry, crashing or chatty conversion
 without a real hostile page. Hand-made, no third-party text."""
@@ -95,7 +95,7 @@ def compressible(f, klass):
 def marker(f, klass):
     """Returns this worker's own process id and the content of the job folder's marker file (its working folder), which the
     parent writes right after it started the worker (waited for up to 2 s)."""
-    name = sys.modules["__main__"].PIDS
+    name = sys.modules["convert_worker"].PIDS
     deadline = time.monotonic() + 2
     while not os.path.exists(name) and time.monotonic() < deadline:
         time.sleep(0.01)
@@ -112,10 +112,10 @@ def stuck_in_c(f, klass):
 
 
 def _swap_dates(fault):
-    """Replace the worker's dates step (`dates_of` of the running worker, `__main__`) by one that raises `fault`."""
+    """Replace the worker's dates step (`dates_of` of the running worker module) by one that raises `fault`."""
     def broken(*a, **kw):
         raise fault
-    sys.modules["__main__"].dates_of = broken
+    sys.modules["convert_worker"].dates_of = broken
 
 
 def dates_fail(f, klass):
@@ -134,3 +134,42 @@ def expands(f, klass):
     """Returns far more text than its small body could hold: 3,000,000 characters in lines of 99."""
     text = ("z" * 99 + "\n") * 30_000
     return pagelib.Converted(text, text + "\n--- links ---\n", "Big", [], {})
+
+
+# ---- A test copy of the worker: the shipped worker loads no code it is told about, so a test that needs a stand-in
+# converter in the child process runs this wrapper instead. It imports the real worker and swaps `pagelib._convert` (which
+# the worker looks up at call time) for the test converter `name`, then runs the worker's own `main` with its guard.
+
+_WRAPPER = """import sys
+sys.path[:0] = [{scripts!r}, {tests!r}]
+import child_converters, convert_worker, pagelib
+pagelib._convert = child_converters.{name}
+sys.exit(convert_worker.main(sys.argv[1:], guard=True))
+"""
+
+
+def worker(name: str, folder) -> "Path":
+    """Write the test worker for the converter `name` into `folder` (made when missing) and return its path."""
+    from pathlib import Path
+    if not callable(globals().get(name)):
+        raise ValueError(f"no test converter named {name}")
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"child_worker_{name}.py"
+    scripts, tests = str(Path(pagelib.__file__).resolve().parent), str(Path(__file__).resolve().parent)
+    path.write_text(_WRAPPER.format(scripts=scripts, tests=tests, name=name), encoding="utf-8")
+    return path
+
+
+def child_converter(name: str, workers, **kwargs):
+    """A `read_url.ChildConverter` whose child runs the test worker for `name` (written into `workers`) instead of the
+    shipped one; `kwargs` go to `ChildConverter`."""
+    import read_url
+
+    path = worker(name, workers)
+
+    class _TestChild(read_url.ChildConverter):
+        def _command(self, folder):
+            return [sys.executable, "-I", str(path), str(folder)]
+
+    return _TestChild(**kwargs)

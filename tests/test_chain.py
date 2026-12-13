@@ -546,7 +546,7 @@ class _Handler(BaseHTTPRequestHandler):
 
 
 @pytest.fixture
-def server(monkeypatch):
+def server(monkeypatch, local_server_ok):
     for name in ("http_proxy", "https_proxy", "all_proxy", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("no_proxy", "*")
@@ -623,7 +623,7 @@ def test_read_keeps_the_url_asked_for(server):
     assert got.route == "direct" and got.url == server + "/wiki/Türkiye"
 
 
-def test_direct_turns_a_refused_connection_into_a_failed_route():
+def test_direct_turns_a_refused_connection_into_a_failed_route(local_server_ok):
     import socket
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]  # closed again before the call: nothing listens there

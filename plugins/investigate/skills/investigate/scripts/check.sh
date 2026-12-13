@@ -64,6 +64,12 @@ if has python3; then
   fi
 fi
 
+# The browser fallback (read_browser.py) for a page behind a wall: installed only on the user's yes in setup, into its own
+# folder; --status only looks.
+if has python3 && bstat=$(python3 "$here/read_browser.py" --status 2>/dev/null); then add browser ok "browser fallback for walled pages, $bstat" ""
+else add browser missing "browser fallback for pages behind a bot check: not set up" "/investigate:investigate setup installs it on your yes (one folder, nothing global): python3 $here/browser_setup.py"
+fi
+
 if has pdftotext; then add pdftotext ok "PDF pages can be read" ""
 else add pdftotext missing "needed to read PDF pages; without it a PDF is reported as not read" "$(pkg poppler) (on apt and dnf the package is poppler-utils)"
 fi

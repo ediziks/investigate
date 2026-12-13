@@ -39,7 +39,7 @@ Use the specialized route first. General web search fills the gaps. `<skill fold
 | Local experiences and opinions | the country's main forums and communities, the city's subreddit (Reddit route above), expat forums for expats | Exa search with the place name and topic |
 | Travel and places | official tourism and transport sites for facts; forums and reviews for experiences | Exa search |
 
-**Reading pages that block scripts.** Many local sites sit behind a bot check (Cloudflare "Just a moment", captcha). Read the page with `read_url.py` first; it tries the fallback routes and an archive copy itself. If it reports a wall, use another source of the same kind. If it reports a refusal of a page you need, follow SKILL.md step 3: offer a reading service and use it only on the user's yes. Never try to get past the check itself.
+**Reading pages that block scripts.** Many local sites sit behind a bot check (Cloudflare "Just a moment", captcha). Read the page with `read_url.py` first; it tries the fallback routes and an archive copy itself. If it reports a wall, use another source of the same kind; for a page you need behind `wall: bot check`, SKILL.md step 3 allows one try with the plugin's own plain browser (`read_browser.py`, set up by the user, used only on plain `ok`), and nothing else: no stealth, proxies, solvers or spoofed clients. If it reports a refusal of a page you need, follow SKILL.md step 3: read it through the reading service. Never try to get past the check itself.
 
 **Examples of official sources** (checked 2026-10-30; examples of the pattern, not a complete list). Read them with `read_url.py`; if one refuses, use another source of the same kind and say so.
 

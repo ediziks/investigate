@@ -23,7 +23,8 @@ refusal is the separate command read_service.py, run only on the user's yes.
 Output for a read page, in the order the lines print ([...] only when it applies). Everything above the marker line is
 written by this command; the page's own text appears only below it.
 url: <the URL asked for, or file: <file name>>
-route: direct fetch | reading service (<name>) | ARCHIVE COPY captured <day> (<N> days old): <address> | saved file
+route: direct fetch | reading service (<name>) | browser (plain headless, one try) | ARCHIVE COPY captured <day> (<N> days old):
+       <address> | saved file
 published: <the page's own date, its kind and where it was found> | not stated on the page
 status: ok | ok (copy) | ok, moved to <new address> [since <day>]   (with WITH A WARNING added for a doubtful reading)
 [warning: <what looks wrong>, and a line saying to check that the text answers the need before citing it]
@@ -321,14 +322,13 @@ class ChildConverter:
     reads the page's dates as of `today` (`convert_worker.dates_of`); `dates_for` gives them for a result. The converter
     holds each result only by a weak reference, so a conversion the read dropped is freed (a long chain keeps no texts).
     Right after the start the parent writes the marker `convert_worker.PIDS` (the worker's and its own process id) into
-    the job folder, so a later command can tell a folder left behind from one in use (`sweep_stale`). `converter`
-    (`FILE:FUNCTION`) and `tmp_root` are for tests. `last_pid` is the last child's process id."""
+    the job folder, so a later command can tell a folder left behind from one in use (`sweep_stale`). `tmp_root` is for
+    tests. `last_pid` is the last child's process id."""
 
     def __init__(self, seconds: float = CHILD_SECONDS, max_rss: int = CHILD_MAX_RSS, max_output: int = CHILD_MAX_OUTPUT,
-                 time_left: Callable[[], float] | None = None, converter: str = "", tmp_root: Path | None = None,
-                 today: str = "") -> None:
+                 time_left: Callable[[], float] | None = None, tmp_root: Path | None = None, today: str = "") -> None:
         self.seconds, self.max_rss, self.max_output = seconds, max_rss, max_output
-        self.time_left, self.converter, self.tmp_root, self.today = time_left, converter, tmp_root, today
+        self.time_left, self.tmp_root, self.today = time_left, tmp_root, today
         self.last_pid: int | None = None
         self._dates: list[tuple[weakref.ref, list[pagedates.PageDate]]] = []
 
@@ -350,7 +350,7 @@ class ChildConverter:
             (folder / convert_worker.JOB).write_text(json.dumps(spec), encoding="utf-8")
             (folder / convert_worker.BODY).write_bytes(f.raw)  # data only: read by our own worker, never run
             out_path = folder / "out.json"
-            args = [sys.executable, "-I", str(WORKER), str(folder)] + (["--converter", self.converter] if self.converter else [])
+            args = self._command(folder)
             with open(out_path, "wb") as out:
                 why = self._run(args, folder, out, out_path, limit)
             if why:
@@ -360,6 +360,10 @@ class ChildConverter:
             raise pagelib.ConversionStopped("crash")
         self._dates = [(got, dates) for got, dates in self._dates if got() is not None] + [(weakref.ref(result[0]), result[1])]
         return result[0]
+
+    def _command(self, folder: Path) -> list[str]:
+        """The child's command line: the shipped worker on the job folder `folder`, nothing else."""
+        return [sys.executable, "-I", str(WORKER), str(folder)]
 
     def _run(self, args: list[str], folder: Path, out: object, out_path: Path, limit: float) -> str:
         """Run the child to its end or a limit; the reason it was stopped, or empty when it ended with exit code 0."""
@@ -503,6 +507,8 @@ MIN_SECONDS = 6
 MAX_SECONDS_LIMIT = 110  # the most: an agent's shell stops a command at about 120 s, and the output must come before that
 MIRROR_ENV = "INVESTIGATE_PAGES_MIRROR"
 SERVICES = frozenset({"parallel", "jina", "exa"})
+BROWSER = "browser"  # the route of read_browser.py's one load in a plain headless browser
+BROWSER_ROUTE_TEXT = "browser (plain headless, one try)"
 # The kinds of notes, from the one table (`pagelib.NOTE_KINDS`): notes that say the copy is not the whole page (amendment
 # 5); notes whose tail is a name from the file or a program's message (only the short form is printed); notes printed on
 # lines of their own; endings of the statuses of a route stopped by time.
@@ -549,6 +555,8 @@ def _route_text(read: pagelib.Read) -> str:
         return "direct fetch"
     if read.route in SERVICES:
         return f"reading service ({read.route})"
+    if read.route == BROWSER:
+        return BROWSER_ROUTE_TEXT
     if read.route == "archive":
         age, address = read.copy_age, read.copy_address
         when = f"captured {read.copy_date} ({age} day{'' if age == '1' else 's'} old)" if read.copy_date and age.isdigit() \
@@ -777,7 +785,8 @@ def _not_checked(shown_url: str, read: pagelib.Read, max_seconds: int, file_mode
     service mode (`read_service.py`) the reply is the service's: a status of its own is no answer of the site, so only a
     target status it states (`pagelib.target_error`), a wall or a shell gets a hint. That hint never begins with `the site
     answered HTTP`, the words that let the skill offer a service read (it was just tried), and a page the site says is
-    gone (404, 410) gets no saved-copy advice."""
+    gone (404, 410) gets no saved-copy advice. A browser read (`read_browser.py`) is shown as service mode is: the browser
+    was the last try, so no hint offers another route."""
     tried = [("saved file" if file_mode and name == "direct" else name, status) for name, status in read.tried]
     parts = [f"{name}: {status}" for name, status in tried]
     if budget_used:
@@ -1004,10 +1013,13 @@ class _Signals:
             signal.signal(signum, handler if handler is not None else signal.SIG_DFL)
 
 
+Reader = Callable[[str, pagelib.Converter, Callable[[], float]], pagelib.Read]  # read_browser.py's read (`main`'s `reader`)
+
+
 def main(argv: list[str], routes: dict | None = None, now: Callable[[], str] | None = None, out: io.TextIOBase | None = None,
          env: dict[str, str] | None = None, convert: pagelib.Converter | None = None,
          clock: Callable[[], float] | None = None, handle_signals: bool = False, sweep_dir: Path | None = None,
-         service_entry: bool = False) -> int:
+         service_entry: bool = False, reader: Reader | None = None, entry: str = "") -> int:
     """Run the command: 0 for a read page, 2 for NOT CHECKED or an internal error, 1 for a usage error, 128 plus the
     signal's number when SIGTERM, SIGHUP or Ctrl-C (SIGINT, 130) stopped it (the one line `interrupted`). `routes`, `now`
     (the fetch time as `YYYY-MM-DDTHH:MMZ`, UTC), `env`, `convert` and `clock` (monotonic seconds, for the time budget) are
@@ -1016,13 +1028,16 @@ def main(argv: list[str], routes: dict | None = None, now: Callable[[], str] | N
     `handle_signals` (set when the file runs as the command) turns SIGTERM and SIGHUP into a clean stop as Ctrl-C is.
     `sweep_dir` (the temp folder when the file runs as the command) is swept of stale job folders first (`sweep_stale`).
     `service_entry` is set by `read_service.py` alone: only then is `--service` taken (`_parse`).
+    `reader` (with `entry`, the command's file name for its usage errors) is set by `read_browser.py` alone: it reads the
+    URL instead of the route chain, `reader(url, convert, time_left)` giving a `pagelib.Read`, with the same output,
+    saving and NOT CHECKED form.
     Never raises: an unexpected error prints the url line and `NOT CHECKED: internal error (<name>)`."""
     write = out.write if out is not None else (lambda text: sys.stdout.buffer.write(text.encode("utf-8", "replace")))
     with _Signals(handle_signals) as signals:
         try:
             try:
                 signals.armed = True
-                lines, code = _run(argv, routes, now, env, convert, clock, sweep_dir, service_entry)
+                lines, code = _run(argv, routes, now, env, convert, clock, sweep_dir, service_entry, reader, entry)
             finally:
                 signals.armed = False
         except _Stopped as stop:
@@ -1042,12 +1057,12 @@ def main(argv: list[str], routes: dict | None = None, now: Callable[[], str] | N
 
 def _run(argv: list[str], routes: dict | None, now: Callable[[], str] | None, env: dict[str, str] | None,
          convert: pagelib.Converter | None, clock: Callable[[], float] | None, sweep_dir: Path | None = None,
-         service_entry: bool = False) -> tuple[list[str], int]:
+         service_entry: bool = False, reader: Reader | None = None, entry: str = "") -> tuple[list[str], int]:
     """The work of `main`: the output lines and the exit code."""
     try:
         args = _parse(argv, service_entry)
     except _Usage as e:
-        return [f"usage error: {_safe(e)} (see {'read_service.py' if service_entry else 'read_url.py'} --help)"], 1
+        return [f"usage error: {_safe(e)} (see {entry or ('read_service.py' if service_entry else 'read_url.py')} --help)"], 1
     if args.help:
         return __doc__.strip().split("\n\nSections:", 1)[0].splitlines(), 0
     clock = clock or time.monotonic
@@ -1062,7 +1077,9 @@ def _run(argv: list[str], routes: dict | None, now: Callable[[], str] | None, en
     time_left = lambda: deadline - clock()  # noqa: E731
     fetched_at = (now or _utc_minute)()
     convert = convert or ChildConverter(time_left=time_left, today=fetched_at[:10])
-    if args.file:
+    if reader is not None:  # read_browser.py: its one browser load
+        read, shown_url = reader(args.url, convert, time_left), args.url
+    elif args.file:
         read, shown_url = pagesave.read_file(Path(args.file), convert, time_left)
     elif args.service:  # read_service.py: the user's explicit choice, that service alone
         read = pagelib.read_service(args.url, args.service, pagelib.ROUTES if routes is None else routes, convert=convert,
@@ -1075,7 +1092,7 @@ def _run(argv: list[str], routes: dict | None, now: Callable[[], str] | None, en
     published = _published(read, convert, fetched_at[:10])
     if read.route == "none" or read.converted is None:
         lines = _not_checked(shown_url, read, args.max_seconds, bool(args.file), _budget_used(read, time_left),
-                             bool(args.service), not args.no_archive)
+                             bool(args.service) or reader is not None, not args.no_archive)
         # A trace for counting failures (`pagesave.save_failure`); a URL with a user name or password is never written down.
         if args.file or pagelib._plain_url(shown_url):
             try:

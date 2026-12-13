@@ -1005,7 +1005,9 @@ def test_the_script_pass_reads_many_script_elements_in_bounded_time():
 
 def test_the_saved_streamed_page_keeps_its_text():
     c = pagelib.html_to_text(page("aa_tcmb.html").read_text(encoding="utf-8", errors="replace"))
-    assert 8200 <= len(c.main) <= 8400  # 8,312 characters before the script pass was narrowed (2026-12-02)
+    # 8,312 characters before the script pass was narrowed (2026-12-02); 8,805 since images keep their alt text (nine
+    # `[image: ...]` marks: two store buttons, one media box, six teaser pictures)
+    assert 8700 <= len(c.main) <= 8900 and c.main.count("[image: ") == 9
     assert "text taken from 34 blocks that the page's own script reveals" in c.notes
 
 
@@ -1085,3 +1087,48 @@ def test_the_converter_notes_are_the_ones_the_rule_knows():
     revealed = [n for n in c.notes if n.startswith("text taken from")]
     assert revealed and all(n.startswith(pagelib._INFO_NOTES) for n in revealed)
     assert (pageconv.NEXT_PAGE_NOTE + "https://f.example.org/t?page=2").startswith(pagelib._INFO_NOTES)
+
+
+# ---- Image text: an image's alt text (and the aria-label of an element drawn as an image) is kept, marked as an image's;
+# a lone word without a digit (logo, icon, social button) names the picture and is left out
+
+
+def test_an_images_alt_text_is_kept_and_marked_as_an_images():
+    c = pagelib.html_to_text('<p>Stars over time:</p><p><a href="/chart.png"><img src="/chart.png" '
+                             'alt="Star history: 12.4k stars in 2025, up from 3.1k"></a></p><p>End.</p>')
+    assert "[image: Star history: 12.4k stars in 2025, up from 3.1k]" in c.main
+    assert c.main.index("Stars over time") < c.main.index("[image:") < c.main.index("End.")
+
+
+@pytest.mark.parametrize("img", ['<img src="a.png">', '<img src="a.png" alt="">', '<img src="a.png" alt="   ">',
+                                 '<img src="a.png" alt="-">', '<img src="a.png" alt="*">',
+                                 '<img src="a.png" alt="logo">', '<a href="/x"><img src="a.png" alt="X/Twitter"></a>', '<img src=a.png alt="Chart 7" hidden>',
+                                 '<img src=a.png alt="Chart 7" aria-hidden="true">', '<img src=a.png alt="Chart 7" style="display:none">',
+                                 '<div hidden><img src=a.png alt="Chart 7"></div>'])
+def test_a_decorative_empty_or_hidden_image_adds_nothing(img):
+    c = pagelib.html_to_text(f"<p>Before.</p>{img}<p>After.</p>")
+    assert "[image" not in c.full and "Chart 7" not in c.full
+
+
+def test_a_single_word_with_a_digit_is_kept():
+    assert "[image: 99.95%]" in pagelib.html_to_text('<p>Uptime</p><img alt="99.95%">').main
+
+
+def test_alt_text_spaces_are_squeezed_and_it_counts_as_no_visible_text():
+    plain = pagelib.html_to_text("<p>Before.</p><p>After.</p>")
+    c = pagelib.html_to_text('<p>Before.</p><img alt="  Revenue\n  2024:   $4.2M "><p>After.</p>')
+    assert "[image: Revenue 2024: $4.2M]" in c.main
+    assert c.facts["chars"] == plain.facts["chars"]  # page facts count the page's visible text only
+
+
+def test_an_element_drawn_as_an_image_keeps_its_label():
+    c = pagelib.html_to_text('<p>Before.</p><svg role="img" aria-label="Downloads: 41,200 in March"><title>x</title>'
+                             '<rect/></svg><div role="img" aria-label="Uptime 99.95%"></div><p>After.</p>')
+    assert "[image: Downloads: 41,200 in March]" in c.main and "[image: Uptime 99.95%]" in c.main
+    assert "[image: x]" not in c.main
+
+
+def test_image_text_in_a_data_table_cell_stays_in_its_cell():
+    c = pagelib.html_to_text('<table><tr><th>Plan<th>Status<tr><td>Pro<td><img alt="Yes, included"></table>')
+    row = next(l for l in c.main.splitlines() if "Pro" in l)
+    assert "[image: Yes, included]" in row

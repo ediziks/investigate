@@ -128,11 +128,12 @@ def test_the_child_converter_converts_and_stops_a_runaway_on_this_system(tmp_pat
                            "direct", "")
     got = read_url.ChildConverter(seconds=30, tmp_root=tmp_path)(page, "html")
     assert got is not None and "Hello world" in got.main
-    slow = read_url.ChildConverter(seconds=1.5, tmp_root=tmp_path,
-                                   converter=f"{Path(__file__).parent / 'child_converters.py'}:sleeps")
+    import child_converters
+    (tmp_path / "tmp").mkdir()
+    slow = child_converters.child_converter("sleeps", tmp_path / "workers", seconds=1.5, tmp_root=tmp_path / "tmp")
     with pytest.raises(pagelib.ConversionStopped, match="time limit"):
         slow(page, "html")
-    assert list(tmp_path.iterdir()) == []
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["tmp", "workers"] and list((tmp_path / "tmp").iterdir()) == []
 
 
 def test_a_marker_written_with_windows_line_endings_is_read(tmp_path):

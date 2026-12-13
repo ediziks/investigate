@@ -14,6 +14,12 @@ Sections:
                      and `archive_state` (what the archive's capture list says: a dated copy, a move or a removal)
   - Chain            `load_routes` (the route order per page class, read from the data file `routes.tsv`), `Read` and
                      `read` (direct first; fallbacks when it failed; labelled copies last, and copies only for a refusal)
+
+Network and proxies: a direct read (and first_reply.py) never reaches a private or local address and uses no proxy: no
+`http_proxy`/`HTTPS_PROXY` variable and no system proxy setting (`_opener`), because a proxy resolves names out of reach
+of the address check. On a network where only a proxy reaches the internet, direct reads therefore fail; the fixed-host
+services, the reading service (r.jina.ai) and the archive (web.archive.org), use the environment's and the system's proxy
+(`_service_opener`) and still work there, so the chain falls back to them.
 """
 
 from __future__ import annotations
@@ -21,6 +27,7 @@ from __future__ import annotations
 import codecs
 import http.client
 import io
+import ipaddress
 import itertools
 import json
 import re
@@ -272,12 +279,36 @@ REDIRECT_LOOP = "redirect loop (a cookie or bot check)"
 # A redirect chain that reaches the hop limit while a hop sets a cookie, or whose hops differ from the starting URL only in
 # their query (a cache-buster loop): the same shape. The direct route sets it as the error; it refuses scripts too.
 REDIRECT_CHECK = "redirect chain (a cookie or bot check)"
+# The reader's own fetch never reaches an address outside the public internet (`private_url`): not the start URL, not a
+# redirect hop, not the address a name resolves to at the connect. The direct route sets it as the error, and the read
+# ends there: no service or archive is asked to fetch such an address from outside (`read`).
+PRIVATE_ADDRESS = "refused: private or local address"
 # MEASURED: the raw-marker walls have 0 visible characters (eurlex_etias, tweakers_pw, ziggo_thread); a real page with the
 # Cloudflare beacon or a DataDome tag has 2,592 (reviewer pages). 500 between them is a GUESS.
 _RAW_SHORT = 500
 _RAW_HEAD = 60_000  # J3 prototype value (raw bytes searched for markers); not separately measured
 # J3 MEASURED: caught Jina's empty PDF bodies (jina_tcmb_pdf 0 characters, jina_vt_pdf 63) with no false alarm in 233.
 _EMPTY_CHARS, _EMPTY_WORDS = 200, 30
+# GUESS (2026-12-13): a short HTML page under those limits may still be the page when its text holds a sentence of at
+# least this many words (ending in `.`, `!` or `?`) and it carries no more inline script than text (example.org: 128
+# visible characters, one sentence of 11 words, an external script), while an empty or script-only page, a "Loading..."
+# shell and a page of labels and links have no such sentence. No word list can tell a small real page from a short error,
+# block, consent or maintenance page in every language, so such a page is only a soft `short page` result: `read` tries
+# the live fallbacks first and keeps the direct text, with its warning, only when none of them gives the page. The checks
+# after the empty-body test (a page asking for JavaScript, an error page, junk) still apply to it.
+_SENTENCE_WORDS = 8
+# A first filter: a short page whose title, first h1 or text holds any of these words gets no exemption at all (an error
+# box or HTTP status page, maintenance, a parked domain, a security or region block, a cookie banner, a wait). A wide net
+# on purpose: a page it catches only goes on to the fallbacks, as every short page did before the exemption.
+_SHORT_STOP = re.compile(
+    r"\b(?:error|errors|went wrong|oops|sorry|maintenance|unavailable|temporar\w*|try again|bad gateway|gateway|"
+    r"service unavailable|be right back|5\d\d|blocked|block|denied|forbidden|"
+    r"security|attack|captcha|robot|human|verify|verification|just a moment|please wait|checking|cookies?|consent|privacy|"
+    r"parked|for sale|offers?|buy this|not available|your (?:country|region|location)|restricted|restrictions|"
+    r"sign in|log ?in|subscribe|account|loading|redirect\w*)\b", re.I)
+# A sentence starts at the text's start or after a sentence end or line break, so a match is tried from those places only:
+# linear in the text's length (a long text without punctuation, the shape of a page bomb, is one scan).
+_SENTENCE = re.compile(r"(?:^|(?<=[.!?\n]))[^.!?\n]+[.!?](?=\s|$)")
 # MEASURED: the text walls have 648 (funda_home) and 538 (jina_wetten_btw, after its header block) visible characters; the
 # smallest realistic page that quotes a wall phrase is 3,350 (reviewer page "nl news inloggen"). 2,000 between is a GUESS.
 _WALL_BODY = 2000
@@ -332,7 +363,8 @@ _WALL_STATUS = {"bot": "wall: bot check", "consent": "wall: consent", "login": "
 # The fixed warning of each kind of soft suspicion; the rule adds a reason it writes itself, never text from the page.
 _WARNINGS = {"login": "login wall suspected", "consent": "consent wall suspected", "bot": "bot check suspected",
              "paywall": "partial page suspected (paywall)",
-             "elsewhere": "another site's page suspected", "links": "mostly links", "home": "redirected to the home page"}
+             "elsewhere": "another site's page suspected", "links": "mostly links", "home": "redirected to the home page",
+             "short": "short page"}
 
 _ASKS_FOR_SCRIPT = re.compile(
     r"(?:you need to|please) enable javascript|requires javascript|javascript is (?:disabled|required)|<noscript>"
@@ -631,7 +663,8 @@ def judge_result(f: Fetched, converted: Converted | None) -> Verdict:
         wall phrase on a page under 2,000 visible characters                 hard  wall: <kind>
         a visible password field on a page under 2,000 visible characters,   hard  wall: login
           under 200 of them outside the form that holds it                   (soft above: login wall suspected)
-        empty body (under 200 characters or 30 words); a script shell        hard  not fetched: empty body / empty shell
+        empty body (under 200 characters or 30 words, unless an HTML page    hard  not fetched: empty body / empty shell
+          holds a sentence of 8 words and no more script than text); a script shell
         asks for JavaScript in its text, under 1,000 visible characters      hard  empty shell
         not-found title, h1 or first line, under 1,000 characters            hard  error page
         mostly links (over 0.8), no heading with prose                       soft  mostly links
@@ -641,6 +674,8 @@ def judge_result(f: Fetched, converted: Converted | None) -> Verdict:
     A soft suspicion waits until every hard check has passed, so a hard failure further down still wins."""
     kind = page_class(f)
     headers = _headers(f)
+    if f.error == PRIVATE_ADDRESS:
+        return _failed(PRIVATE_ADDRESS, "the address is private or local: the reader does not fetch it")
     if f.error:
         return _failed(f"not fetched: {f.error}")
     if f.status == 0:
@@ -671,6 +706,11 @@ def judge_result(f: Fetched, converted: Converted | None) -> Verdict:
         return _failed(f"not fetched: HTTP {code}", f"the service says the target answered HTTP {code}")
     return Verdict(True, "ok", f"the service says the target answered HTTP {code}",
                    f"the service reported HTTP {code} from the site")
+
+
+def _sentence(body: str) -> bool:
+    """True when `body` holds a sentence of at least `_SENTENCE_WORDS` words: the mark of a small real page."""
+    return any(len(_WORD.findall(m.group(0))) >= _SENTENCE_WORDS for m in _SENTENCE.finditer(body))
 
 
 def _judge_body(f: Fetched, converted: Converted | None, kind: str, text: str, notes: list[str], title: str, body: str,
@@ -706,7 +746,10 @@ def _judge_body(f: Fetched, converted: Converted | None, kind: str, text: str, n
     script = _script_chars(page) if kind == "html" else 0
     hidden = _hidden_numbers(notes)
     sizes = f"visible text {len(body)} characters{hidden}, script {script} characters"
-    if len(body) < _EMPTY_CHARS or len(_WORD.findall(body)) < _EMPTY_WORDS:
+    short = len(body) < _EMPTY_CHARS or len(_WORD.findall(body)) < _EMPTY_WORDS
+    small_page = short and kind == "html" and script <= len(body) and _sentence(body) \
+        and not any(_SHORT_STOP.search(part) for part in (title, _first_h1(facts), body))
+    if short and not small_page:
         if kind == "html" and script > len(body):
             return _failed("empty shell", sizes)
         return _failed("not fetched: empty body", f"{len(body)} characters of text")
@@ -726,6 +769,10 @@ def _judge_body(f: Fetched, converted: Converted | None, kind: str, text: str, n
             suspect = suspect or _suspected(wall.lastgroup, f"a wall phrase in the title or first heading of a short page, {len(body)} visible characters")
     if junk := _junk(body):
         return junk
+    if small_page:  # any other doubt about a page this short: it fails as it did before the exemption
+        if suspect is not None:
+            return _failed("not fetched: empty body", f"{len(body)} characters of text, and {suspect.warning}")
+        return _suspected("short", f"{len(body)} characters of text; the live fallbacks are tried first")
     return suspect or Verdict(True, "ok")
 
 
@@ -833,6 +880,59 @@ class _BadRedirect(Exception):
         self.reason = reason
 
 
+# ---- Private addresses (shared by first_reply.py's redirect guard and read_browser.py's browser guard)
+
+_NAT64 = ipaddress.ip_network("64:ff9b::/96")
+_SIIT = ipaddress.ip_network("::ffff:0:0:0/96")  # IPv4-translated (SIIT): `::ffff:0:a.b.c.d`
+
+
+def internal_address(address: str) -> bool:
+    """True for an address outside the public internet (not `is_global`, or multicast). An IPv6 address that carries an
+    IPv4 one (IPv4-mapped, IPv4-translated `::ffff:0:0:0/96`, IPv4-compatible, NAT64 `64:ff9b::/96`, 6to4) is judged by
+    that IPv4 address."""
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return False
+    if ip.version == 6:
+        embedded = ip.ipv4_mapped or ip.sixtofour
+        if embedded is None and (ip in _NAT64 or ip in _SIIT or int(ip) >> 32 == 0) and int(ip) > 1:  # :: and ::1 stay IPv6
+            embedded = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
+        if embedded is not None:
+            return internal_address(str(embedded))
+    return not ip.is_global or ip.is_multicast
+
+
+def resolve_host(host: str) -> list[str]:
+    """The addresses `host` resolves to (none when it does not resolve)."""
+    try:
+        return [info[4][0] for info in socket.getaddrinfo(host, None)]
+    except Exception:  # noqa: BLE001 - OSError, UnicodeError, ValueError (a null byte): it does not resolve
+        return []
+
+
+def url_host(url: str) -> str:
+    """The host of `url` (no brackets around an IPv6 address), or empty."""
+    try:
+        return urllib.parse.urlsplit(url).hostname or ""
+    except ValueError:
+        return ""
+
+
+def private_url(url: str, resolve: Callable[[str], list[str]] = resolve_host) -> bool:
+    """True when `url`'s host is, or resolves to (`resolve`), an address outside the public internet: loopback, private,
+    link-local, shared, reserved or multicast (any one of its addresses is enough). A name that does not resolve is not
+    private. `localhost` and any name under it (RFC 6761) are local whatever the resolver says."""
+    host = url_host(url)
+    name = host.rstrip(".").lower()
+    if name == "localhost" or name.endswith(".localhost"):
+        return True
+    try:
+        return internal_address(str(ipaddress.ip_address(host)))
+    except ValueError:
+        return any(internal_address(a) for a in resolve(host))
+
+
 def _plain_url(url: str) -> bool:
     """True for an http or https URL with a host and no user name or password in it: the only URLs any route sends."""
     try:
@@ -907,8 +1007,9 @@ def _no_reply(url: str, route: str, reason: str) -> Fetched:
 
 
 class _SafeRedirect(urllib.request.HTTPRedirectHandler):
-    """Follows redirects like urllib does (at most `max_redirections` hops), with three stops. A target that is not a plain
-    http(s) URL stops the fetch (urllib alone would follow a redirect to ftp). A target equal to the URL being left, or to
+    """Follows redirects like urllib does (at most `max_redirections` hops), with four stops. A target that is not a plain
+    http(s) URL stops the fetch (urllib alone would follow a redirect to ftp); a target whose host is or resolves to a
+    private or local address is `PRIVATE_ADDRESS`. A target equal to the URL being left, or to
     a URL an earlier hop already went to, is `REDIRECT_LOOP`; the starting URL is not in that record, so the first return
     to it is followed and the next repeat ends the fetch. At the hop limit, a chain in which any hop set a cookie, or whose
     hops differ from the starting URL only in their query (a cache-buster loop), is `REDIRECT_CHECK`; any other chain ends
@@ -931,6 +1032,8 @@ class _SafeRedirect(urllib.request.HTTPRedirectHandler):
             new = urllib.parse.urldefrag(urllib.parse.urljoin(req.full_url, target))[0]
             visited = getattr(req, "redirect_dict", {})
             reason = "" if _plain_url(new) else "redirect to a non-http URL"
+            if not reason and private_url(new, resolve_host):  # looked up at call time (tests replace it)
+                reason = PRIVATE_ADDRESS
             if not reason and new in {req.full_url, *visited}:
                 reason = REDIRECT_LOOP
             if not reason and len(visited) >= self.max_redirections \
@@ -985,10 +1088,49 @@ class _HTTPSConnection(_Tracked, http.client.HTTPSConnection):
     pass
 
 
-class _TrackedOpen:
-    """Handler mixin: opens with the tracked connection classes, everything else as urllib does."""
+def _pinned_connection(address: tuple[str, int], timeout: object = socket._GLOBAL_DEFAULT_TIMEOUT,
+                       source_address: tuple[str, int] | None = None, *args: object, **kwargs: object) -> socket.socket:
+    """`socket.create_connection` that resolves the host once (`resolve_host`), refuses with `PRIVATE_ADDRESS` when any of
+    its addresses is private or local, and connects to those checked addresses only, so a name cannot resolve to a public
+    address for the check and to a private one for the connect (DNS rebinding). The connection keeps the name as its host:
+    the Host header, TLS SNI and certificate check are the name's, as without pinning."""
+    host, port = address[0], address[1]
+    addresses = list(dict.fromkeys(resolve_host(host)))
+    if not addresses:
+        raise socket.gaierror(socket.EAI_NONAME, "the name does not resolve")
+    if any(internal_address(a) for a in addresses):
+        raise _BadRedirect(PRIVATE_ADDRESS)
+    error: OSError | None = None
+    for a in addresses:
+        try:
+            return socket.create_connection((a, port), timeout, source_address)
+        except OSError as e:
+            error = e
+    raise error
 
-    _CLASSES = {http.client.HTTPConnection: _HTTPConnection, http.client.HTTPSConnection: _HTTPSConnection}
+
+class _Pinned:
+    """Connection mixin: connects through `_pinned_connection` (a connection straight to the page's host, no proxy)."""
+
+    def __init__(self, *args: object, **kwargs: object) -> None:
+        super().__init__(*args, **kwargs)
+        self._create_connection = _pinned_connection
+
+
+class _PinnedHTTPConnection(_Pinned, _HTTPConnection):
+    pass
+
+
+class _PinnedHTTPSConnection(_Pinned, _HTTPSConnection):
+    pass
+
+
+class _TrackedOpen:
+    """Handler mixin: opens with the tracked connection classes, pinned to the checked addresses of the host it connects to
+    (`_pinned_connection`), everything else as urllib does. The reader's openers use no proxy (`_opener`), so that host is
+    the page's own."""
+
+    _CLASSES = {http.client.HTTPConnection: _PinnedHTTPConnection, http.client.HTTPSConnection: _PinnedHTTPSConnection}
 
     def do_open(self, http_class, req, **kw):  # noqa: D102 - urllib's hook
         return super().do_open(self._CLASSES.get(http_class, http_class), req, **kw)
@@ -1002,10 +1144,52 @@ class _HTTPSHandler(_TrackedOpen, urllib.request.HTTPSHandler):
     pass
 
 
+class _ServiceOpen(_TrackedOpen):
+    """Handler mixin for the fixed-host services (`_service_open`): tracked connections, not pinned, so a proxy (which
+    may itself be a local address) can carry them."""
+
+    _CLASSES = {http.client.HTTPConnection: _HTTPConnection, http.client.HTTPSConnection: _HTTPSConnection}
+
+
+class _ServiceHTTPHandler(_ServiceOpen, urllib.request.HTTPHandler):
+    pass
+
+
+class _ServiceHTTPSHandler(_ServiceOpen, urllib.request.HTTPSHandler):
+    pass
+
+
+def _opener(redirects: type) -> urllib.request.OpenerDirector:
+    """urllib's opener with the redirect handler `redirects`, the tracked and pinned connections, no cookie store and no
+    proxy: an empty proxy table, so neither the environment (`http_proxy`, `HTTPS_PROXY`, ...) nor the system settings
+    (which urllib reads on macOS and Windows) send a request through a proxy. A proxy would resolve the name itself,
+    out of reach of the private-address check and the pinning; without one, a name the local resolver does not know (a
+    split-DNS intranet name) is never fetched at all (fail closed). Also used by first_reply.py."""
+    return urllib.request.build_opener(urllib.request.ProxyHandler({}), redirects, _HTTPHandler, _HTTPSHandler)
+
+
+def _service_opener(redirects: type) -> urllib.request.OpenerDirector:
+    """The opener of the fixed-host services (the reading service `r.jina.ai` and the archive `web.archive.org`): urllib's
+    default proxy handling (the environment's `http_proxy`, `HTTPS_PROXY`, `no_proxy`, ... and the system's settings),
+    tracked but unpinned connections, no cookie store. Their hosts are fixed in this file, never taken from a page or a
+    user, so a proxy that resolves them is no way to a private address."""
+    return urllib.request.build_opener(redirects, _ServiceHTTPHandler, _ServiceHTTPSHandler)
+
+
+def _service_open(req: urllib.request.Request, timeout: float) -> object:
+    """Open a request to a fixed-host service (`_service_opener`), following redirects safely (`_SafeRedirect`)."""
+    return _service_opener(_SafeRedirect).open(req, timeout=timeout)
+
+
 def _open(req: urllib.request.Request, timeout: float) -> object:
-    """Open `req` with urllib's default handlers (the user's proxy settings included), no cookie store, safe redirects, and
-    connections whose sockets the fetch's deadline can shut down."""
-    return urllib.request.build_opener(_SafeRedirect, _HTTPHandler, _HTTPSHandler).open(req, timeout=timeout)
+    """Open `req` with `_opener`: no proxy, no cookie store, safe redirects, and connections whose sockets the fetch's
+    deadline can shut down. A URL whose host is or resolves to a private or local address (`private_url`) is refused with
+    `PRIVATE_ADDRESS` before any connection, at the start and at every redirect hop (`_SafeRedirect`), and the connection
+    goes only to the addresses checked at the connect (`_pinned_connection`), so DNS rebinding between the check and the
+    connect gains nothing."""
+    if private_url(req.full_url, resolve_host):  # looked up at call time (tests replace it)
+        raise _BadRedirect(PRIVATE_ADDRESS)
+    return _opener(_SafeRedirect).open(req, timeout=timeout)
 
 
 def _read_body(stream: object, deadline: float) -> bytes | None:
@@ -1153,7 +1337,7 @@ def direct(url: str, opener: Opener = _open, timeout: float = _DIRECT_TIMEOUT) -
     return _get(target, _ACCEPT, "direct", timeout, opener)
 
 
-def jina(url: str, opener: Opener = _open, timeout: float = _JINA_TIMEOUT) -> Fetched:
+def jina(url: str, opener: Opener = _service_open, timeout: float = _JINA_TIMEOUT) -> Fetched:
     """Jina's keyless reader: `https://r.jina.ai/<url>` with `Accept: text/plain` (the J3 request), as plain text. Its
     `URL Source:` line, when the reply's head has one, becomes the reply URL, and its `Final URL:` line the final address
     (`FINAL_URL`). A `Warning: Target URL returned error <code>` line there is read by `target_error`."""
@@ -1424,8 +1608,9 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def _archive_open(req: urllib.request.Request, timeout: float) -> object:
-    """Open `req` like `_open` (no cookie store, sockets the deadline can shut down) but follow no redirect."""
-    return urllib.request.build_opener(_NoRedirect, _HTTPHandler, _HTTPSHandler).open(req, timeout=timeout)
+    """Open a request to the archive (`_service_opener`: the environment's or system's proxy, no cookie store) and follow
+    no redirect."""
+    return _service_opener(_NoRedirect).open(req, timeout=timeout)
 
 
 def _today() -> date:
@@ -2020,20 +2205,24 @@ def read(url: str, routes: dict[str, Route] = ROUTES, table: dict[str, Row] | No
         return _attempt(name, url, routes, same, convert, min(ROUTE_SECONDS.get(name, left), left))
 
     f, klass, converted, verdict = attempt("direct") or (None, "", None, Verdict(False, SKIPPED))
+    if verdict.status == PRIVATE_ADDRESS:  # never asked of a service or an archive either: the refusal ends the read
+        return Read(url, url, "none", klass, verdict, None, tried=[("direct", verdict.status)], notes=notes, fetched=f)
     sent_home = f is not None and f.status != 0 and verdict.ok and _sent_home(url, f.url)
     if sent_home:  # a removed page: the archive may still hold it, a live service would read the home page too
         verdict = Verdict(False, SENT_HOME)
     elif f is not None and verdict.ok:
         verdict = _redirected(url, f.url, _elsewhere(url, f, converted, verdict))
-    if f is not None and verdict.ok:
+    short = f is not None and verdict.ok and verdict.warning.startswith(_WARNINGS["short"] + " (")
+    if f is not None and verdict.ok and not short:
         return Read(url, f.url, "direct", klass, verdict, converted, notes=_warned(verdict, notes), fetched=f)
-    tried = [("direct", verdict.status)]
+    tried = [("direct", f"ok with a warning: {verdict.warning}" if short else verdict.status)]
     # Fail closed: no usable direct reply, or one the rule could not check, may be a refusal; the reply alone decides
     # before the verdict, so a refusing status, a challenge header or a redirect mark refuses even when nothing converted.
     refused = f is None or verdict.status == _UNCHECKED or refusal(f, verdict)
     gone = not refused and (f.status in _GONE or sent_home or verdict.status == ERROR_REDIRECT)
     _, fallbacks, copies = table.get(_row_key(klass, refused)) or BUILTIN_ROUTES[_row_key(klass, refused)]
-    steps = ([] if refused or gone else fallbacks) + (copies if use_copies else [])
+    # A short direct page (`short`) is held while the live fallbacks are tried; a stored copy never replaces the live page.
+    steps = ([] if refused or gone else fallbacks) + (copies if use_copies and not short else [])
     if refused:
         steps = [name for name in steps if name in _COPY_ROUTES]
     redirected = f is not None and f.status != 0 and _url_key(f.url) != _url_key(url)
@@ -2057,7 +2246,8 @@ def read(url: str, routes: dict[str, Route] = ROUTES, table: dict[str, Row] | No
         return Read(url, final_url, name, got_class, got_verdict, got_text, copied, copy_date, others, _warned(got_verdict, done),
                     got, copy_age=heads.get(COPY_AGE, "") if copied else "", copy_address=heads.get(COPY_ADDRESS, "") if copied else "")
 
-    held: tuple[str, Fetched, str, Converted | None, Verdict] | None = None  # the first soft reading of a service route
+    # the first soft reading of a service route, or the short direct page
+    held: tuple[str, Fetched, str, Converted | None, Verdict] | None = ("direct", f, klass, converted, verdict) if short else None
     moved_to = ""
     ended_on_error = False
     for name in steps:
@@ -2095,6 +2285,8 @@ def read(url: str, routes: dict[str, Route] = ROUTES, table: dict[str, Row] | No
         ended_on_error = ended_on_error or got_verdict.status == ERROR_REDIRECT
         if got is not None and (code := target_error(got)) is not None and refusing_status(code):
             refused = True
+    if held and held[0] == "direct":  # no fallback gave the page: the direct text, with its warning
+        return Read(url, f.url, "direct", klass, verdict, converted, tried=tried[1:], notes=_warned(verdict, notes), fetched=f)
     if held:
         return accepted(*held)
     if sent_home:  # no copy was accepted: the direct reading, with the warning (GUESS: to be judged on real pages)

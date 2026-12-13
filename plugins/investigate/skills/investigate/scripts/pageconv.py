@@ -588,6 +588,25 @@ class _Open(NamedTuple):
     read: bool
 
 
+def _image_text(tag: str, a: dict[str, str | None]) -> str:
+    """The words an image carries for a reader who cannot see it: an `<img>`'s alt text, or the aria-label of an element
+    drawn as an image (`<svg>`, or any element with `role="img"`), whitespace squeezed. Empty for an image marked
+    `aria-hidden`, a decorative one (`alt=""`), a placeholder without a letter or digit (`-`, `*`) and a single word without
+    a digit (`logo`, `avatar`, `X/Twitter`): those name the picture, they do not say what it shows."""
+    if (a.get("aria-hidden") or "").strip().lower() == "true":
+        return ""
+    if tag == "img":
+        text = a.get("alt") or ""
+    elif tag == "svg" or (a.get("role") or "").strip().lower() == "img":
+        text = a.get("aria-label") or ""
+    else:
+        return ""
+    text = " ".join(re.sub("[\ue000-\ue002]", "", text).split())  # the <pre> carriers must not come from the page itself
+    if not any(ch.isalnum() for ch in text) or (" " not in text and not any(ch.isdigit() for ch in text)):
+        return ""
+    return text
+
+
 class _HtmlReader(SteadyHTMLParser):
     """Collects the visible text (tables row by row), the links with their text, the JSON-LD blocks and the title.
 
@@ -731,6 +750,9 @@ class _HtmlReader(SteadyHTMLParser):
             self.password_at.append(self.chars)
             if self.forms:
                 self.forms[0][1] = 1  # the outermost open form holds it: its text is the login box's, not the page's
+        drawn = tag == "svg" and not self.hidden_open and "hidden" not in a and not _style_hides(a.get("style") or "")
+        if (read or drawn) and (label := _image_text(tag, a)):
+            self._emit(f" [image: {label}] ")  # an image's own words; never counted as visible text (`_count_text`)
         if tag not in _VOID:
             self._push(tag, hidden, read)
         if tag == "noscript":
