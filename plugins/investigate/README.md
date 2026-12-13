@@ -2,11 +2,11 @@
 
 A Claude Code plugin for research and fact-checking, with answers checked against their sources. Ask it to research, fact-check, compare or explain something: it investigates the question across several sources, checks claims against the pages it opened, reads what people report in community threads, and tells you how sure it is and what it could not check. Every number, quote and date in an answer comes from a page opened in that run, with the link and the page's own date.
 
-**Works in Claude Code** (terminal, IDE and the desktop app's Code tab). Tested on macOS; Linux should work but is not tested yet; Windows is not supported yet, because the page reader uses Unix-only process controls. The page reader needs Python 3.11 or newer; with an older Python it falls back to a simpler reader. It is not built for claude.ai chat or Cowork, where its scripts cannot run.
+**Works in Claude Code** (terminal, IDE and the desktop app's Code tab). Used daily on macOS; its scripts are tested on macOS, Linux and Windows, but the plugin as a whole has not been tried in Claude Code on Linux or Windows yet. On Windows, install Python with the Python install manager, which provides the `python3` command the plugin calls. The page reader needs Python 3.11 or newer; with an older Python it falls back to a simpler reader. It is not built for claude.ai chat or Cowork, where its scripts cannot run.
 
 ## Install
 
-Install it from Claude Code's plugin manager: the steps are in the [main README](https://github.com/ediziks/investigate#install). Then run `/investigate:investigate setup` once: it checks which optional tools are present, asks before every install, and changes nothing without your yes. Optional tools make answers more complete: without `pdftotext` a PDF is marked "not checked", without `yt-dlp` YouTube subtitles are, and without `gh` GitHub is read anonymously with a low request limit. DeepWiki and a configured `mcporter` add further routes.
+Install it from Claude Code's plugin manager: the steps are in the [main README](https://github.com/ediziks/investigate#install). Then run `/investigate:investigate setup` once: it checks which optional tools are present, asks before every install, and changes nothing without your yes. The plugin works without the optional tools, but they are recommended for the best results: Python 3.11 or newer for the full page reader, `pdftotext` for PDFs, `gh` (logged in) for GitHub at your own request limit, and `yt-dlp` for YouTube subtitles; without them those sources are marked "not checked" or read with tight limits. DeepWiki, an Exa key and a configured `mcporter` add further routes.
 
 ## Try it
 

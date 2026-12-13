@@ -14,6 +14,9 @@ from pathlib import Path
 
 import pytest
 
+if not hasattr(signal, "SIGHUP"):  # Windows: no process groups, SIGHUP or SIGALRM; its paths are in test_windows_compat
+    pytest.skip("Unix process groups and signals", allow_module_level=True)
+
 import pagelib
 import read_url
 from conftest import page
@@ -100,7 +103,7 @@ def test_output_past_the_bound_stops_the_child(tmp_path):
 def test_a_killed_child_takes_its_own_children_with_it(tmp_path):
     pid_file = tmp_path / "grandchild.pid"
     assert stopped(child("spawns", tmp_path, seconds=1.5), html(str(pid_file).encode())) == "time limit"
-    grandchild = int(pid_file.read_text())
+    grandchild = int(pid_file.read_text(encoding="utf-8"))
     deadline = time.monotonic() + 3
     while alive(grandchild) and time.monotonic() < deadline:
         time.sleep(0.05)
@@ -112,7 +115,7 @@ def test_a_grandchild_does_not_outlive_a_normal_run(tmp_path):
     pid_file = tmp_path / "grandchild.pid"
     got = child("spawns_and_returns", tmp_path)(html(str(pid_file).encode()), "html")
     assert got.main == "hello main"
-    assert gone(int(pid_file.read_text()))
+    assert gone(int(pid_file.read_text(encoding="utf-8")))
     no_temp_left(tmp_path)
 
 
@@ -204,7 +207,7 @@ def stale_folder(root: Path, name: str = "read_url-ab12cd_9", worker: int | None
         for proc in procs:
             proc.wait()
         dead = [proc.pid for proc in procs]
-    (folder / convert_worker.PIDS).write_text(f"{worker or dead[0]} {parent or dead[1]}\n")
+    (folder / convert_worker.PIDS).write_text(f"{worker or dead[0]} {parent or dead[1]}\n", encoding="utf-8")
     return folder
 
 
@@ -236,13 +239,13 @@ def test_a_folder_the_sweep_cannot_identify_as_its_own_is_kept(tmp_path, monkeyp
     no_marker = root / "read_url-nomarker"
     no_marker.mkdir()
     garbage = stale_folder(root, "read_url-garbage1")
-    (garbage / convert_worker.PIDS).write_text("not pids")
+    (garbage / convert_worker.PIDS).write_text("not pids", encoding="utf-8")
     linked = stale_folder(root, "read_url-linked12")
     (linked / convert_worker.PIDS).unlink()
     (linked / convert_worker.PIDS).symlink_to(stale_folder(tmp_path, "read_url-target12") / convert_worker.PIDS)
     outside = stale_folder(tmp_path, "read_url-outside1")
     (root / "read_url-symlink1").symlink_to(outside)
-    (root / "read_url-afile123").write_text("1 1\n")
+    (root / "read_url-afile123").write_text("1 1\n", encoding="utf-8")
     read_url.sweep_stale(root)
     assert no_marker.is_dir()
     for folder in kept + [garbage, linked, outside]:
@@ -331,9 +334,9 @@ def test_a_signal_to_the_command_leaves_no_worker_and_no_temp_folder(tmp_path, s
     worker = None
     try:
         deadline = time.monotonic() + 10
-        while not (pid_file.exists() and pid_file.read_text()) and time.monotonic() < deadline and proc.poll() is None:
+        while not (pid_file.exists() and pid_file.read_text(encoding="utf-8")) and time.monotonic() < deadline and proc.poll() is None:
             time.sleep(0.05)
-        worker = int(pid_file.read_text())
+        worker = int(pid_file.read_text(encoding="utf-8"))
         proc.send_signal(signum)
         out, err = proc.communicate(timeout=10)
     finally:
@@ -369,9 +372,9 @@ def test_a_command_started_under_nohup_ignores_sighup_and_still_stops_on_sigterm
     worker = None
     try:
         deadline = time.monotonic() + 10
-        while not (pid_file.exists() and pid_file.read_text()) and time.monotonic() < deadline and proc.poll() is None:
+        while not (pid_file.exists() and pid_file.read_text(encoding="utf-8")) and time.monotonic() < deadline and proc.poll() is None:
             time.sleep(0.05)
-        worker = int(pid_file.read_text())
+        worker = int(pid_file.read_text(encoding="utf-8"))
         proc.send_signal(signal.SIGHUP)
         time.sleep(0.5)
         assert proc.poll() is None and alive(worker)  # SIGHUP changed nothing

@@ -256,4 +256,4 @@ def test_without_an_env_the_command_reads_only_the_mirror_variable(tmp_path, mon
     code = read_url.main([URL, "--dir", str(tmp_path / "pages")], routes={"direct": route(ARTICLE * 3)}, now=lambda: NOW,
                          out=out, convert=pagelib._convert)
     assert code == 0 and any(mirror.iterdir())
-    assert "dict(os.environ)" not in read_url.Path(read_url.__file__).read_text()
+    assert "dict(os.environ)" not in read_url.Path(read_url.__file__).read_text(encoding="utf-8")

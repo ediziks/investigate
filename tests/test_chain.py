@@ -164,7 +164,7 @@ def test_use_copies_false_stops_before_the_copies():
 
 
 def test_the_table_is_data(tmp_path):
-    t = tmp_path / "routes.tsv"; t.write_text("class\tfirst\tfallbacks\tcopies\nhtml\tdirect\tjina\t\n")
+    t = tmp_path / "routes.tsv"; t.write_text("class\tfirst\tfallbacks\tcopies\nhtml\tdirect\tjina\t\n", encoding="utf-8")
     routes = {"direct": route_from("openvsx.html"), "parallel": never("parallel"), "jina": route_from("govuk_rates.html", label="jina"),
               "exa": never("exa"), "archive": never("archive")}
     assert pagelib.read("https://open-vsx.org/x", routes, table=pagelib.load_routes(t)).route == "jina"
@@ -228,7 +228,7 @@ HOSTILE = {
 
 def _tables(tmp_path):
     hostile_file = tmp_path / "hostile.tsv"
-    hostile_file.write_text("class\tfirst\tfallbacks\tcopies\nrefused\tdirect\tjina\tparallel,exa\n")
+    hostile_file.write_text("class\tfirst\tfallbacks\tcopies\nrefused\tdirect\tjina\tparallel,exa\n", encoding="utf-8")
     yield "shipped file", pagelib.load_routes()
     yield "default (None)", None
     yield "hostile file", pagelib.load_routes(hostile_file)
@@ -398,7 +398,7 @@ def test_a_reply_for_the_redirect_target_direct_saw_is_accepted():
 
 
 def test_the_saved_wrong_tweakers_reading_names_the_asked_url_so_the_url_check_cannot_catch_it():
-    text = page("service-replies/exa_tweakers_pw.txt").read_text()
+    text = page("service-replies/exa_tweakers_pw.txt").read_text(encoding="utf-8")
     asked = "https://tweakers.net/pricewatch/2195472/bambu-lab-p2s.html"
     got = pagelib.exa(asked, run=fake_run(json.dumps({"content": [{"type": "text", "text": text}]}).encode()))
     assert got.headers["x-reply-url"] == asked  # the index holds another product's page under the asked URL
@@ -409,7 +409,7 @@ def test_the_saved_wrong_tweakers_reading_names_the_asked_url_so_the_url_check_c
 
 def test_the_file_equals_the_built_in_table():
     path = Path(pagelib.__file__).with_name("routes.tsv")
-    assert path.read_text().splitlines()[0] == "class\tfirst\tfallbacks\tcopies"
+    assert path.read_text(encoding="utf-8").splitlines()[0] == "class\tfirst\tfallbacks\tcopies"
     table = pagelib.load_routes()
     assert table == pagelib.BUILTIN_ROUTES and not table.broken
     assert table["html"] == ("direct", ["parallel", "jina", "exa"], ["archive"])
@@ -434,7 +434,7 @@ def test_the_file_equals_the_built_in_table():
     "",                                                                    # header only
 ])
 def test_a_broken_file_gives_the_built_in_order_with_a_note(tmp_path, rows):
-    t = tmp_path / "routes.tsv"; t.write_text("class\tfirst\tfallbacks\tcopies\n" + rows)
+    t = tmp_path / "routes.tsv"; t.write_text("class\tfirst\tfallbacks\tcopies\n" + rows, encoding="utf-8")
     table = pagelib.load_routes(t)
     assert table == pagelib.BUILTIN_ROUTES and table.broken
     got = pagelib.read("https://www.gov.uk/rates", {"direct": route_from("govuk_rates.html")}, table=table)
@@ -442,12 +442,12 @@ def test_a_broken_file_gives_the_built_in_order_with_a_note(tmp_path, rows):
 
 
 def test_a_file_without_the_header_is_broken(tmp_path):
-    t = tmp_path / "routes.tsv"; t.write_text("html\tdirect\tjina\tarchive\n")
+    t = tmp_path / "routes.tsv"; t.write_text("html\tdirect\tjina\tarchive\n", encoding="utf-8")
     assert pagelib.load_routes(t).broken
 
 
 def test_a_class_missing_from_the_file_uses_its_built_in_row(tmp_path):
-    t = tmp_path / "routes.tsv"; t.write_text("class\tfirst\tfallbacks\tcopies\nhtml\tdirect\t jina , parallel \t\n")
+    t = tmp_path / "routes.tsv"; t.write_text("class\tfirst\tfallbacks\tcopies\nhtml\tdirect\t jina , parallel \t\n", encoding="utf-8")
     table = pagelib.load_routes(t)
     assert not table.broken and table["html"] == ("direct", ["jina", "parallel"], []) and table["pdf"] == pagelib.BUILTIN_ROUTES["pdf"]
 
@@ -759,7 +759,7 @@ def test_exa_errors_never_carry_reply_text(reply):
 
 
 def test_a_saved_service_reading_goes_through_the_failure_rule_as_data():
-    text = page("service-replies/exa_tweakers_pw.txt").read_text()
+    text = page("service-replies/exa_tweakers_pw.txt").read_text(encoding="utf-8")
     reply = json.dumps({"content": [{"type": "text", "text": text}]}).encode()
     routes = {"direct": route_from("openvsx.html"), "parallel": failing("parallel"), "jina": failing("jina"),
               "exa": lambda u: pagelib.exa(u, run=fake_run(reply)), "archive": never("archive")}

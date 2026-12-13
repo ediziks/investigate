@@ -59,7 +59,7 @@ def test_an_old_interpreter_gets_the_status_line_and_no_traceback(script):
 @pytest.mark.parametrize("script", SCRIPTS, ids=lambda p: p.name)
 def test_a_newer_interpreter_on_the_path_is_used_with_the_same_arguments(script, tmp_path):
     fake = tmp_path / "python3.12"
-    fake.write_text('#!/bin/sh\necho "NEWER $@"\n')
+    fake.write_text('#!/bin/sh\necho "NEWER $@"\n', encoding="utf-8")
     fake.chmod(0o755)
     r = run(script, f"{tmp_path}:/usr/bin:/bin")
     assert r.returncode == 0 and r.stdout.strip() == f"NEWER {script} https://example.invalid/page --flag"
@@ -69,7 +69,7 @@ def test_a_newer_interpreter_on_the_path_is_used_with_the_same_arguments(script,
 @pytest.mark.parametrize("script", SCRIPTS, ids=lambda p: p.name)
 def test_the_guard_cannot_loop(script, tmp_path):
     fake = tmp_path / "python3.12"
-    fake.write_text(f'#!/bin/sh\nexec {OLD} "$@"\n')  # a "newer" name that is the old interpreter again
+    fake.write_text(f'#!/bin/sh\nexec {OLD} "$@"\n', encoding="utf-8")  # a "newer" name that is the old interpreter again
     fake.chmod(0o755)
     r = run(script, f"{tmp_path}:/usr/bin:/bin")
     assert r.returncode == 2 and r.stdout.startswith("NOT CHECKED:") and "Traceback" not in r.stderr
@@ -84,7 +84,7 @@ def test_the_highest_newer_interpreter_is_used_beyond_any_fixed_list(script, tmp
     for folder, names in ((low, ["python3.12", "python3.10"]), (high, ["python3.15", "python3.15-config", "python3.9"])):
         folder.mkdir()
         for name in names:
-            (folder / name).write_text(f'#!/bin/sh\necho "{name} $@"\n')
+            (folder / name).write_text(f'#!/bin/sh\necho "{name} $@"\n', encoding="utf-8")
             (folder / name).chmod(0o755)
     r = run(script, f"{low}:{high}:/usr/bin:/bin")
     assert r.returncode == 0 and r.stdout.strip() == f"python3.15 {script} https://example.invalid/page --flag"
@@ -96,7 +96,7 @@ def test_an_interpreter_that_does_not_run_is_skipped(script, tmp_path):
     """Review 2026-12-12: pyenv puts a shim python3.N on PATH for every installed version; one not selected exits 127.
     Each candidate is tried with a one-line check, highest first, and the first that runs is used."""
     for name, code in (("python3.15", 127), ("python3.12", 0)):
-        (tmp_path / name).write_text(f'#!/bin/sh\n[ "$1" = -c ] && exit {code}\necho "{name} $@"\n')
+        (tmp_path / name).write_text(f'#!/bin/sh\n[ "$1" = -c ] && exit {code}\necho "{name} $@"\n', encoding="utf-8")
         (tmp_path / name).chmod(0o755)
     r = run(script, f"{tmp_path}:/usr/bin:/bin")
     assert r.returncode == 0 and r.stdout.strip() == f"python3.12 {script} https://example.invalid/page --flag"
@@ -104,7 +104,7 @@ def test_an_interpreter_that_does_not_run_is_skipped(script, tmp_path):
 
 def test_the_guards_are_the_same_text():
     def guard(p: Path) -> str:
-        t = p.read_text()
+        t = p.read_text(encoding="utf-8")
         return t[t.index("# ---- interpreter guard"):t.index("# ---- end of the interpreter guard")]
     assert len({guard(p) for p in SCRIPTS}) == 1
 

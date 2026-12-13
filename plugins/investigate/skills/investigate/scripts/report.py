@@ -299,4 +299,9 @@ def main(argv: list) -> int:
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdout, sys.stderr):  # UTF-8 output, also on Windows
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError, OSError):
+            pass
     sys.exit(main(sys.argv[1:]))

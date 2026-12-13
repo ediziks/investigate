@@ -22,26 +22,26 @@ from conftest import made, page
 
 
 def test_table_rows_stay_on_one_line_and_links_move_out():
-    html = made("table_links.html").read_text()  # hand-made: a 3x3 table, one link, a nested layout table around it
+    html = made("table_links.html").read_text(encoding="utf-8")  # hand-made: a 3x3 table, one link, a nested layout table around it
     c = pagelib.html_to_text(html, "https://example.org/x")
     assert "Plan | Price | Limit" in c.main and "Business | $30 | 150 seats" in c.main
     assert "https://example.org/pricing" not in c.main and "pricing details\thttps://example.org/pricing" in c.full
 
 
 def test_json_ld_offer_survives_in_the_full_copy():
-    c = pagelib.html_to_text(page("mm_dryer.html").read_text(errors="ignore"))
+    c = pagelib.html_to_text(page("mm_dryer.html").read_text(encoding="utf-8", errors="ignore"))
     data = c.full.split("--- page data ---")[1]
     assert '"price"' in data and "879" in data and "OutOfStock" in data and "7333394163499" in data
 
 
 def test_hidden_text_scripts_and_invisible_characters_are_dropped():
-    c = pagelib.html_to_text(made("hidden.html").read_text())  # hand-made: display:none block, a script, zero-width spaces
+    c = pagelib.html_to_text(made("hidden.html").read_text(encoding="utf-8"))  # hand-made: display:none block, a script, zero-width spaces
     assert "SECRET-HIDDEN" not in c.full and "alert(" not in c.main and "price is 100" in c.main
     assert "Last line." in c.main and "Turn on scripts" not in c.full
 
 
 def test_hn_thread_keeps_one_comment_per_line_with_its_author():
-    c = pagelib.html_to_text(page("hn_thread.html").read_text(errors="ignore"))
+    c = pagelib.html_to_text(page("hn_thread.html").read_text(encoding="utf-8", errors="ignore"))
     line = next(l for l in c.main.splitlines() if "Please, this is not Reddit" in l)
     assert "okdood64" in line or "okdood64" in c.main.splitlines()[c.main.splitlines().index(line) - 1]
 
@@ -107,7 +107,7 @@ def test_hidden_element_without_its_end_tag_ends_at_the_next_sibling(html):
 
 
 def test_json_ld_is_kept_wherever_it_sits_with_the_pages_own_digits():
-    c = pagelib.html_to_text(made("page_data.html").read_text())  # hand-made: JSON-LD in head, noscript, hidden div, one broken
+    c = pagelib.html_to_text(made("page_data.html").read_text(encoding="utf-8"))  # hand-made: JSON-LD in head, noscript, hidden div, one broken
     data = c.full.split("--- page data ---")[1].strip().splitlines()
     assert data[0] == '{"@type": "Product", "name": "Test Lamp", "offers": {"price": 879.00, "weight": 1.10}}'
     assert any("NOSCRIPT-SKU-1" in l for l in data) and any("HIDDEN-SKU-2" in l for l in data)
@@ -894,7 +894,7 @@ REVEALED = "text taken from 3 blocks that the page's own script reveals"
 
 
 def test_blocks_the_pages_own_script_reveals_are_visible_text():
-    c = pagelib.html_to_text(made("streamed.html").read_text(), "https://news.example.org/reports/harbour")
+    c = pagelib.html_to_text(made("streamed.html").read_text(encoding="utf-8"), "https://news.example.org/reports/harbour")
     for shown in ("ALPHA-TEXT", "BETA-TEXT", "GAMMA-TEXT", "ALPHA harbour traffic"):
         assert shown in c.main
     for gone in ("DELTA-SECRET", "EPSILON-SECRET", "ZETA-SECRET"):  # named by no call, only in a script URL, or by style
@@ -1055,7 +1055,7 @@ def test_a_next_link_in_the_body_or_without_a_base_is_no_note():
 
 
 def test_the_saved_forum_page_declares_its_next_page():
-    c = pagelib.html_to_text(page("discourse_pep751.html").read_text(), "https://discuss.python.org/t/pep-751-one-last-time/77293")
+    c = pagelib.html_to_text(page("discourse_pep751.html").read_text(encoding="utf-8"), "https://discuss.python.org/t/pep-751-one-last-time/77293")
     assert "next page declared by the page: https://discuss.python.org/t/pep-751-one-last-time/77293?page=2" in c.notes
 
 
@@ -1081,7 +1081,7 @@ def test_a_read_without_text_fails_for_its_real_reason_not_for_an_informational_
 
 
 def test_the_converter_notes_are_the_ones_the_rule_knows():
-    c = pagelib.html_to_text(made("streamed.html").read_text(), "https://news.example.org/reports/harbour")
+    c = pagelib.html_to_text(made("streamed.html").read_text(encoding="utf-8"), "https://news.example.org/reports/harbour")
     revealed = [n for n in c.notes if n.startswith("text taken from")]
     assert revealed and all(n.startswith(pagelib._INFO_NOTES) for n in revealed)
     assert (pageconv.NEXT_PAGE_NOTE + "https://f.example.org/t?page=2").startswith(pagelib._INFO_NOTES)

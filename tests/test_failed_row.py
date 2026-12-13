@@ -21,13 +21,13 @@ COOLBLUE = {"direct": route("shop_coolblue.html", 403), "parallel": never("paral
 
 
 def rows(tmp_path):
-    return [r.split("\t") for r in (tmp_path / "pages/index.tsv").read_text().splitlines()]
+    return [r.split("\t") for r in (tmp_path / "pages/index.tsv").read_text(encoding="utf-8").splitlines()]
 
 
 def test_the_row_of_one_failure_is_pinned(tmp_path):
     code, text = run(["https://www.coolblue.nl/x"], COOLBLUE, tmp_path)
     assert code == 2
-    assert (tmp_path / "pages/index.tsv").read_text() == (
+    assert (tmp_path / "pages/index.tsv").read_text(encoding="utf-8") == (
         "https://www.coolblue.nl/x\t\tARCHIVE COPY\t\t2026-12-02T10:00Z\t"
         "NOT CHECKED: direct: wall: bot check; archive: not fetched: no capture\t\t\n")  # a 403 with a body is a wall
     assert sorted(p.name for p in (tmp_path / "pages").iterdir()) == ["index.tsv"]  # no page copy, no temp file
@@ -69,7 +69,7 @@ def test_nothing_tried_gives_the_fixed_route_text():
 def test_a_line_break_or_tab_in_the_status_becomes_a_space(tmp_path):
     pagesave.save_failure("https://e.org/a", tmp_path / "pages", NOW, route_text="direct\tfetch",
                           status="NOT CHECKED: a\tb\nc d")
-    text = (tmp_path / "pages/index.tsv").read_text()
+    text = (tmp_path / "pages/index.tsv").read_text(encoding="utf-8")
     assert text == "https://e.org/a\t\tdirect fetch\t\t2026-12-02T10:00Z\tNOT CHECKED: a b c d\t\t\n"
 
 
@@ -83,7 +83,7 @@ def test_a_failed_read_of_a_saved_file_writes_a_row_like_a_read_one(tmp_path):
     wall.write_bytes(b"<html><head><title>Just a moment...</title></head><body><p>Checking your browser before accessing.</p></body></html>")
     code, text = run(["--file", str(wall)], NO_NETWORK, tmp_path)
     assert code == 2
-    assert (tmp_path / "pages/index.tsv").read_text() == (
+    assert (tmp_path / "pages/index.tsv").read_text(encoding="utf-8") == (
         "file: wall.html\t\tsaved file\t\t2026-12-02T10:00Z\tNOT CHECKED: saved file: wall: bot check\t\t\n")
 
 
@@ -104,14 +104,14 @@ def test_an_index_that_cannot_be_written_leaves_the_output_and_exit_code_as_they
     base.mkdir()
     pages = base / "pages"
     if block == "file in place of the folder":
-        pages.write_text("a file")
+        pages.write_text("a file", encoding="utf-8")
     elif block == "folder in place of the index":
         (pages / "index.tsv").mkdir(parents=True)
     elif block == "read-only folder":
         pages.mkdir()
         pages.chmod(0o500)
     else:  # --dir under a file: the folder can never be made
-        (base / "plain").write_text("x")
+        (base / "plain").write_text("x", encoding="utf-8")
     argv = ["https://www.coolblue.nl/x"]
     out = io.StringIO()
     target = base / "plain" / "pages" if block == "parent not creatable" else pages
@@ -175,4 +175,4 @@ def test_a_failed_row_beside_a_read_of_the_same_url_gives_the_saved_copy(tmp_pat
     got = rows(tmp_path)
     saved = next(r for r in got if r[1])
     assert len(got) == 2 and [bool(r[1]) for r in got] == ([False, True] if order == "failed first" else [True, False])
-    assert runpages.load(tmp_path / "pages") == {URL: (tmp_path / "pages" / saved[1]).read_text()}
+    assert runpages.load(tmp_path / "pages") == {URL: (tmp_path / "pages" / saved[1]).read_text(encoding="utf-8")}

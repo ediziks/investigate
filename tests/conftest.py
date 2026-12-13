@@ -3,6 +3,7 @@
 Saved copies of third-party pages are local only (git-ignored in `fixtures/pages/`), so tests that need one skip when it
 is missing; hand-made fixtures are committed in `fixtures/made/` and must exist, so `made` raises instead of skipping."""
 
+import hashlib
 from pathlib import Path
 
 import pytest
@@ -25,3 +26,12 @@ def made(name: str) -> Path:
     if not p.exists():
         raise FileNotFoundError(f"fixture missing: {p}")
     return p
+
+
+def pytest_make_parametrize_id(config, val, argname):
+    """Short ids for long string parameters: pytest puts the test id in an environment variable, and Windows refuses
+    values over 32,767 characters; long ids also flood the log. Other values keep pytest's own id."""
+    if isinstance(val, (str, bytes)) and len(val) > 60:
+        data = val.encode("utf-8", "surrogatepass") if isinstance(val, str) else val
+        return f"{argname}-{len(val)}-{hashlib.sha256(data).hexdigest()[:10]}"
+    return None

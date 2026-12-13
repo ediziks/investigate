@@ -78,4 +78,5 @@ def main(argv: list[str], out: io.TextIOBase | None = None, **kw: object) -> int
 
 
 if __name__ == "__main__":
+    read_url.utf8_stdio()
     sys.exit(main(sys.argv[1:], handle_signals=True, sweep_dir=read_url._temp_root()))

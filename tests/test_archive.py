@@ -33,7 +33,7 @@ def cdx(*rows):
 
 
 def cdx_file(name):
-    return json.loads(made(name).read_text())
+    return json.loads(made(name).read_text(encoding="utf-8"))
 
 
 def clock():

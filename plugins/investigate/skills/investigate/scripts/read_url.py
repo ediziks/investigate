@@ -221,8 +221,91 @@ def _group_memory(pgid: int) -> int | None:
     """The memory in bytes the group `pgid` uses: its physical footprint on macOS (`_footprint`), else (another system, or
     a call that failed) its resident size (`_group_rss`); None when neither can be read, so the memory watch is skipped
     for that look (the time and output limits still hold, and the worker caps its own memory where the system allows)."""
+    if WINDOWS:
+        return _windows_memory(pgid)
     got = _footprint(pgid)
     return got if got is not None else _group_rss(pgid)
+
+
+WINDOWS = sys.platform == "win32"
+# Windows process rights and codes for the calls below (OpenProcess, GetExitCodeProcess, GetProcessMemoryInfo).
+_PROCESS_QUERY_LIMITED_INFORMATION, _PROCESS_VM_READ, _STILL_ACTIVE, _ERROR_INVALID_PARAMETER = 0x1000, 0x0010, 259, 87
+
+
+class _MemoryCounters(ctypes.Structure):
+    """`PROCESS_MEMORY_COUNTERS` of psapi.h (sizes in bytes)."""
+
+    _fields_ = [("cb", ctypes.c_uint32), ("PageFaultCount", ctypes.c_uint32)] + [(name, ctypes.c_size_t) for name in (
+        "PeakWorkingSetSize", "WorkingSetSize", "QuotaPeakPagedPoolUsage", "QuotaPagedPoolUsage",
+        "QuotaPeakNonPagedPoolUsage", "QuotaNonPagedPoolUsage", "PagefileUsage", "PeakPagefileUsage")]
+
+
+def _kernel32() -> object | None:
+    """Windows's kernel32 through ctypes with the calls below typed; None elsewhere or when it fails."""
+    if not WINDOWS:
+        return None
+    try:
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.OpenProcess.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_uint32]
+        k.OpenProcess.restype = ctypes.c_void_p
+        k.GetExitCodeProcess.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32)]
+        k.GetExitCodeProcess.restype = ctypes.c_int
+        k.CloseHandle.argtypes = [ctypes.c_void_p]
+        k.CloseHandle.restype = ctypes.c_int
+        k.K32GetProcessMemoryInfo.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32]
+        k.K32GetProcessMemoryInfo.restype = ctypes.c_int
+        return k
+    except (OSError, AttributeError):
+        return None
+
+
+_KERNEL32 = _kernel32()
+
+
+def _windows_memory(pid: int) -> int | None:
+    """The private bytes (pagefile usage) of the process `pid` on Windows; None when a call fails or elsewhere. Only the
+    worker itself is measured: on Windows a program it started is not counted (it still dies with it, `_kill_tree`)."""
+    if _KERNEL32 is None:
+        return None
+    handle = _KERNEL32.OpenProcess(_PROCESS_QUERY_LIMITED_INFORMATION | _PROCESS_VM_READ, 0, pid)
+    if not handle:
+        return None
+    try:
+        counters = _MemoryCounters()
+        counters.cb = ctypes.sizeof(counters)
+        if not _KERNEL32.K32GetProcessMemoryInfo(handle, ctypes.byref(counters), counters.cb):
+            return None
+        return int(counters.PagefileUsage)
+    finally:
+        _KERNEL32.CloseHandle(handle)
+
+
+def _popen_group() -> dict:
+    """The Popen arguments that give the worker its own process group: a new session on Unix, a new process group on
+    Windows (where `start_new_session` does not exist)."""
+    if WINDOWS:
+        return {"creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x200)}
+    return {"start_new_session": True}
+
+
+def _kill_tree(proc: subprocess.Popen, run: Callable[..., object] = subprocess.run) -> None:
+    """Kill the worker and every program it started: its process group on Unix (SIGKILL); on Windows `taskkill /T /F`
+    on its process tree, then the worker itself. A process that is already gone is not an error."""
+    if WINDOWS:
+        try:
+            run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL, timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            pass
+        try:
+            proc.kill()
+        except OSError:
+            pass
+        return
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except OSError:
+        pass
 
 
 class ChildConverter:
@@ -282,7 +365,7 @@ class ChildConverter:
         """Run the child to its end or a limit; the reason it was stopped, or empty when it ended with exit code 0."""
         try:
             proc = subprocess.Popen(args, cwd=folder, env={"PATH": os.environ.get("PATH") or _CHILD_PATH},
-                                    stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL, start_new_session=True)
+                                    stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL, **_popen_group())
         except OSError:
             return "crash"
         self.last_pid = proc.pid
@@ -314,10 +397,7 @@ class ChildConverter:
         finally:
             # Always, also after a normal exit or when the parent itself was interrupted: kill the group (a program the
             # child started is still in it), then reap the child. The group id stays reserved while any member lives.
-            try:
-                os.killpg(proc.pid, signal.SIGKILL)
-            except OSError:
-                pass
+            _kill_tree(proc)
             proc.wait()
         if why:
             return why
@@ -329,14 +409,14 @@ class ChildConverter:
 
 
 _JOB_NAME = re.compile(r"read_url-[a-z0-9_]{8}")  # `tempfile` names: the prefix and 8 characters of its alphabet
-_PIDS = re.compile(rb"([0-9]{1,7}) ([0-9]{1,7})\n?")
+_PIDS = re.compile(rb"([0-9]{1,7}) ([0-9]{1,7})\r?\n?")  # Windows writes the text line with \r\n
 
 
 def _marker_pids(path: Path) -> tuple[int, int] | None:
     """The worker's and the parent's process id in the marker `path`: a regular file (not a link) of exactly that form;
     None for anything else."""
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0))
     except OSError:
         return None
     try:
@@ -350,7 +430,10 @@ def _marker_pids(path: Path) -> tuple[int, int] | None:
 
 
 def _process_gone(pid: int) -> bool:
-    """True only when no process `pid` exists (a process of another user, or any doubt, counts as alive)."""
+    """True only when no process `pid` exists (a process of another user, or any doubt, counts as alive). On Windows
+    `os.kill` would end the process, so there the check asks OpenProcess and GetExitCodeProcess instead."""
+    if WINDOWS:
+        return _windows_process_gone(pid)
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -360,6 +443,21 @@ def _process_gone(pid: int) -> bool:
     return False
 
 
+def _windows_process_gone(pid: int) -> bool:
+    """True only when Windows says no process `pid` runs: OpenProcess fails with ERROR_INVALID_PARAMETER, or the process
+    has exited. Any other failure (no right to open it, no kernel32) counts as alive."""
+    if _KERNEL32 is None:
+        return False
+    handle = _KERNEL32.OpenProcess(_PROCESS_QUERY_LIMITED_INFORMATION, 0, pid)
+    if not handle:
+        return ctypes.get_last_error() == _ERROR_INVALID_PARAMETER
+    try:
+        code = ctypes.c_uint32()
+        return bool(_KERNEL32.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value != _STILL_ACTIVE
+    finally:
+        _KERNEL32.CloseHandle(handle)
+
+
 def sweep_stale(root: Path) -> None:
     """Remove the job folders a stopped command left in `root` (the temp folder): a worker stuck in C code when its parent
     was killed is ended by its own alarm but cannot remove its folder (the page's body). A folder goes only when it is
@@ -367,13 +465,13 @@ def sweep_stale(root: Path) -> None:
     marker (`convert_worker.PIDS`, written by the parent) names a worker and a parent that both no longer exist. Anything
     else is left alone, links are never followed, and any failure is ignored."""
     try:
-        uid = os.getuid()
+        uid = os.getuid() if hasattr(os, "getuid") else None  # Windows: the temp folder is the user's own
         with os.scandir(root) as entries:
             for entry in entries:
                 try:
                     if not _JOB_NAME.fullmatch(entry.name) or not entry.is_dir(follow_symlinks=False):
                         continue
-                    if entry.stat(follow_symlinks=False).st_uid != uid:
+                    if uid is not None and entry.stat(follow_symlinks=False).st_uid != uid:
                         continue
                     pids = _marker_pids(Path(entry.path) / convert_worker.PIDS)
                     if pids and all(_process_gone(pid) for pid in pids):
@@ -881,7 +979,7 @@ class _Signals:
     in the main thread (where Python delivers signals); the previous handlers come back on exit. A signal ignored when
     the command starts (SIGHUP under `nohup`) stays ignored."""
 
-    SIGNALS = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)
+    SIGNALS = tuple(getattr(signal, name) for name in ("SIGTERM", "SIGHUP", "SIGINT") if hasattr(signal, name))  # no SIGHUP on Windows
 
     def __init__(self, active: bool) -> None:
         self.active = active and threading.current_thread() is threading.main_thread()
@@ -1002,5 +1100,16 @@ def _temp_root() -> Path | None:
         return None
 
 
+def utf8_stdio() -> None:
+    """Write standard output and error as UTF-8 (with replacement for anything unencodable). Windows otherwise uses the
+    console's code page for a pipe, and a page's text in another script would stop the command."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError, OSError):
+            pass
+
+
 if __name__ == "__main__":
+    utf8_stdio()
     sys.exit(main(sys.argv[1:], handle_signals=True, sweep_dir=_temp_root()))

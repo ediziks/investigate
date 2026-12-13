@@ -16,7 +16,7 @@ Only the newest release is supported. Other problems go to the [issue form](http
 
 ## Code scanning and tests
 
-GitHub's code scanning (CodeQL, default setup for Python) runs on every push and once a week; its first run on 12 December 2026 found no alerts. About 1,260 tests of the scripts run on Linux and macOS on every change, in the repository's CI.
+GitHub's code scanning (CodeQL, default setup for Python) runs on every push and once a week; its first run on 12 December 2026 found no alerts. About 1,270 tests of the scripts run on Linux, macOS and Windows on every change, in the repository's CI.
 
 ## What security scanners report
 

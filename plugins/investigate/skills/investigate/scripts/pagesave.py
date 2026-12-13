@@ -214,7 +214,7 @@ def _read_regular(path: Path, time_left: Callable[[], float] | None) -> bytes | 
     """The bytes of `path`, or the reason it is not read. Only a regular file is read, as the opened handle says (a FIFO, a
     device such as /dev/zero or a terminal, a folder: refused; opened without blocking, so a FIFO cannot hold the open),
     at most `MAX_FILE_BYTES` plus one byte, in chunks of `_CHUNK` bytes while the time budget `time_left` lasts."""
-    fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | getattr(os, "O_NOCTTY", 0))
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOCTTY", 0) | getattr(os, "O_BINARY", 0))
     try:
         regular = stat.S_ISREG(os.fstat(fd).st_mode)
     except OSError:

@@ -130,6 +130,11 @@ def main():
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdout, sys.stderr):  # UTF-8 output, also on Windows (see read_url.utf8_stdio)
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError, OSError):
+            pass
     try:
         main()
     except (urllib.error.URLError, TimeoutError) as e:

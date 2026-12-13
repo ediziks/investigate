@@ -98,11 +98,11 @@ def _stop_all(folder: Path, orphaned: bool) -> None:
     if orphaned and folder.name.startswith(_FOLDER_PREFIX):
         shutil.rmtree(folder, ignore_errors=True)
     try:
-        if os.getpgrp() == os.getpid():
+        if hasattr(os, "getpgrp") and os.getpgrp() == os.getpid():
             os.killpg(os.getpid(), signal.SIGKILL)
     except OSError:
         pass
-    os._exit(1)
+    os._exit(1)  # on Windows the parent kills the worker's process tree (`read_url._kill_tree`)
 
 
 def _watch(folder: Path, seconds: object, parent: object) -> None:
@@ -112,9 +112,10 @@ def _watch(folder: Path, seconds: object, parent: object) -> None:
     parent = parent if isinstance(parent, int) and not isinstance(parent, bool) and parent > 1 else os.getppid()
     limit = float(seconds) + GRACE if isinstance(seconds, (int, float)) and not isinstance(seconds, bool) and seconds > 0 else None
     deadline = None if limit is None else time.monotonic() + limit
-    if limit is not None:
+    if limit is not None and hasattr(signal, "SIGALRM"):
         signal.signal(signal.SIGALRM, signal.SIG_DFL)  # the default action ends the process, also inside C code
         signal.alarm(math.ceil(limit) + 1)
+    # Windows has no alarm: the watch thread below and the parent's time limit end the worker there.
 
     def watch() -> None:
         while True:

@@ -92,14 +92,14 @@ def test_two_copies_an_index_row_and_the_mirror(tmp_path):
     mirror = tmp_path / "mirror"
     code, text = run(["https://www.gov.uk/rates"], {"direct": route("govuk_rates.html")}, tmp_path,
                      env={"INVESTIGATE_PAGES_MIRROR": str(mirror)})
-    row = (tmp_path / "pages/index.tsv").read_text().splitlines()[0].split("\t")
+    row = (tmp_path / "pages/index.tsv").read_text(encoding="utf-8").splitlines()[0].split("\t")
     assert len(row) == 8 and row[0] == "https://www.gov.uk/rates" and row[2] == "direct fetch" and row[4] == NOW and row[5] == "ok"
     assert row[3].startswith("2025-01-31 (published")
     main, full = tmp_path / "pages" / row[1], tmp_path / "pages" / row[7]
     assert main.exists() and full.exists() and row[1].endswith(".txt") and row[7].endswith(".full.txt")
-    assert len(full.read_text()) > len(main.read_text()) and row[6] in text
+    assert len(full.read_text(encoding="utf-8")) > len(main.read_text(encoding="utf-8")) and row[6] in text
     assert f"main text: {main}  full copy: {full}" in text
-    assert (mirror / row[1]).exists() and (mirror / "index.tsv").read_text().split("\t")[0] == "https://www.gov.uk/rates"
+    assert (mirror / row[1]).exists() and (mirror / "index.tsv").read_text(encoding="utf-8").split("\t")[0] == "https://www.gov.uk/rates"
 
 
 def test_a_long_page_is_windowed_and_says_so(tmp_path):
@@ -215,7 +215,7 @@ def test_a_soft_verdict_is_printed_with_its_warning_and_saved(tmp_path):
     assert lines[5] == "         the text below may be a wall or a partial page: check that it answers your need before you cite it"
     assert lines[6].startswith("fetched: ")
     assert not any(l.startswith("notes:") and "warning" in l for l in lines)
-    row = (tmp_path / "pages/index.tsv").read_text().split("\t")
+    row = (tmp_path / "pages/index.tsv").read_text(encoding="utf-8").split("\t")
     assert row[5] == "ok with a warning"
 
 
@@ -298,7 +298,7 @@ def test_a_conversion_without_dates_from_the_child_has_no_published_date(tmp_pat
 def test_a_second_read_of_an_archive_copy_does_not_overwrite_the_live_copy(tmp_path):
     run(["https://example.org/cpi"], {"direct": route("bls_cpi.html")}, tmp_path)
     run(["https://example.org/cpi"], copy_routes(), tmp_path)
-    rows = [r.split("\t") for r in (tmp_path / "pages/index.tsv").read_text().splitlines()]
+    rows = [r.split("\t") for r in (tmp_path / "pages/index.tsv").read_text(encoding="utf-8").splitlines()]
     assert len(rows) == 2 and rows[0][1] != rows[1][1] and rows[0][7] != rows[1][7]
     assert [r[5] for r in rows] == ["ok", "ok (copy)"]
     assert all((tmp_path / "pages" / r[1]).exists() for r in rows)
@@ -514,7 +514,7 @@ def test_page_lines_cannot_drive_the_terminal_or_imitate_the_marker(tmp_path):
         assert out.splitlines().count(MARKER) == 1
         assert sum(bool(re.fullmatch(r"(\d+: )?\| .*" + re.escape(MARKER) + r".*", l)) for l in printed) == 2
         assert any(l.endswith("tab\tstays") for l in printed)
-    full = next((tmp_path / "pages").glob("*.full.txt")).read_text()
+    full = next((tmp_path / "pages").glob("*.full.txt")).read_text(encoding="utf-8")
     assert "\x1b[31mred" in full and "\u202e" in full  # the saved copies keep the page's own text
 
 
@@ -737,7 +737,7 @@ def test_index_fields_lose_tabs_and_newlines_and_writes_leave_no_temp_files(tmp_
                        pagelib.Converted("m", "f"))
     saved = pagesave.save(got, tmp_path / "pages", NOW, None, route_text="direct\tfetch", published="x\ny", status="ok",
                           main="m", full="f")
-    row = (tmp_path / "pages/index.tsv").read_text()
+    row = (tmp_path / "pages/index.tsv").read_text(encoding="utf-8")
     assert row.count("\n") == 1 and row.count("\t") == 7 and row.startswith("https://e.org/a b c\t") and "\tx y\t" in row
     assert sorted(p.name for p in (tmp_path / "pages").iterdir()) == sorted([saved.main_path.name, saved.full_path.name, "index.tsv"])
 
@@ -777,7 +777,7 @@ def test_saved_files_get_the_users_default_permissions(tmp_path):
 
 
 def test_a_main_folder_that_cannot_be_written_is_reported_and_the_text_still_printed(tmp_path):
-    (tmp_path / "pages").write_text("a file, not a folder")
+    (tmp_path / "pages").write_text("a file, not a folder", encoding="utf-8")
     code, text = run(["https://example.org/a"], {"direct": route(ARTICLE)}, tmp_path)
     size = next(l for l in text.splitlines() if l.startswith("size: "))
     assert code == 0 and re.fullmatch(r"size: \d+ characters, \d+ lines  main text: not saved \([^()/]+\)", size), size
@@ -785,7 +785,7 @@ def test_a_main_folder_that_cannot_be_written_is_reported_and_the_text_still_pri
 
 
 def test_a_mirror_that_cannot_be_written_is_ignored(tmp_path):
-    (tmp_path / "elsewhere").write_text("a file")
+    (tmp_path / "elsewhere").write_text("a file", encoding="utf-8")
     code, text = run(["https://example.org/a"], {"direct": route(ARTICLE)}, tmp_path,
                      env={"INVESTIGATE_PAGES_MIRROR": str(tmp_path / "elsewhere")})
     assert code == 0 and (tmp_path / "pages/index.tsv").exists() and "elsewhere" not in text
@@ -828,7 +828,7 @@ def test_help_states_the_output_contract_in_the_order_the_lines_print(tmp_path):
 
 
 def test_the_skill_allows_the_command():
-    head = (Path(read_url.__file__).parents[1] / "SKILL.md").read_text().split("---")[1]
+    head = (Path(read_url.__file__).parents[1] / "SKILL.md").read_text(encoding="utf-8").split("---")[1]
     block = head.split("allowed-tools:\n", 1)[1].splitlines()
     allowed = [l.removeprefix("  - ") for l in block if l.startswith("  - ")]
     # the reader and hn.py are pre-approved (the plugin's SKILL.md pre-approves more of its own scripts too); the reading
@@ -853,14 +853,14 @@ def test_a_hand_made_saved_page_is_read_like_a_fetched_one(tmp_path, name):
                                        "published: 2026-07-01 (published; from JSON-LD datePublished)", "status: ok"]
     assert "# Café opening hours" in body(text) and "From 1 July 2026 the café" in body(text)
     assert all(r.calls == [] for r in NO_NETWORK.values())
-    row = (tmp_path / "pages/index.tsv").read_text().split("\t")
+    row = (tmp_path / "pages/index.tsv").read_text(encoding="utf-8").split("\t")
     assert row[0] == MADE_URL and row[2] == "saved file"
 
 
 def test_a_saved_copy_and_a_direct_read_of_the_same_page_keep_their_own_files(tmp_path):
     run([MADE_URL], {"direct": route(ARTICLE)}, tmp_path)
     run(["--file", str(made("saved_page.mhtml"))], NO_NETWORK, tmp_path)
-    rows = [r.split("\t") for r in (tmp_path / "pages/index.tsv").read_text().splitlines()]
+    rows = [r.split("\t") for r in (tmp_path / "pages/index.tsv").read_text(encoding="utf-8").splitlines()]
     assert [r[0] for r in rows] == [MADE_URL, MADE_URL] and rows[0][1] != rows[1][1]
 
 
@@ -918,12 +918,16 @@ def test_a_missing_or_broken_saved_file_is_not_checked(tmp_path):
 
 
 def alarm_after(seconds):
-    """Raise TimeoutError in this test after `seconds` (a guard for a call that could block forever)."""
+    """Raise TimeoutError in this test after `seconds` (a guard for a call that could block forever). Windows has no
+    alarm: there the guard is off and pytest's own run time is the limit."""
+    if not hasattr(signal, "SIGALRM"):
+        return
     def ring(signum, frame): raise TimeoutError("blocked")
     signal.signal(signal.SIGALRM, ring)
     signal.alarm(seconds)
 
 
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="needs FIFOs and /dev/zero (Unix)")
 def test_only_a_regular_file_is_read(tmp_path):
     fifo = tmp_path / "pipe.html"
     os.mkfifo(fifo)
@@ -970,7 +974,7 @@ def test_a_url_in_a_saved_file_is_shown_only_when_it_is_a_plain_web_address(tmp_
     odd.write_bytes(raw)
     code, text = run(["--file", str(odd)], NO_NETWORK, tmp_path)
     assert code == 0 and text.splitlines()[0] == "url: file: odd.mhtml"
-    assert (tmp_path / "pages/index.tsv").read_text().startswith("file: odd.mhtml\t") and "notes: final address" not in text
+    assert (tmp_path / "pages/index.tsv").read_text(encoding="utf-8").startswith("file: odd.mhtml\t") and "notes: final address" not in text
 
 
 def test_the_printed_matches_cost_no_more_than_the_lines_printed_whatever_the_number_of_matches(tmp_path, monkeypatch):
@@ -1157,7 +1161,7 @@ def test_m4_the_index_row_of_a_copy_with_a_warning_keeps_the_copy(tmp_path):
               "archive": archive(cdx_file("cdx_copy.json"), (200, {"Content-Type": "text/html"}, SOFT_WALL))}
     code, text = run(["https://example.org/cpi"], routes, tmp_path)
     assert code == 0 and "status: ok (copy) WITH A WARNING" in text
-    row = (tmp_path / "pages/index.tsv").read_text().split("\t")
+    row = (tmp_path / "pages/index.tsv").read_text(encoding="utf-8").split("\t")
     assert row[5] == "ok (copy) with a warning"
 
 

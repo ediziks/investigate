@@ -93,7 +93,7 @@ def test_a_normal_jina_page_is_ok_with_the_jina_route_line_and_saved(tmp_path):
     head = header(text)
     assert code == 0 and head[:2] == [f"url: {URL}", "route: reading service (jina)"] and head[3] == "status: ok", text
     assert op.calls == [f"https://r.jina.ai/{URL}"]
-    row = (tmp_path / "pages/index.tsv").read_text().splitlines()[0].split("\t")
+    row = (tmp_path / "pages/index.tsv").read_text(encoding="utf-8").splitlines()[0].split("\t")
     assert row[0] == URL and row[2] == "reading service (jina)" and row[5] == "ok"
     assert (tmp_path / "pages" / row[1]).exists() and (tmp_path / "pages" / row[7]).exists()
 
@@ -106,7 +106,7 @@ def test_service_mode_makes_no_direct_or_archive_request_even_when_jina_fails(tm
                      tmp_path, convert=pagelib._convert)
     assert code == 2 and text.splitlines()[1] == "NOT CHECKED: jina: not fetched: empty body"
     assert direct.calls == archive.calls == [] and op.calls == [f"https://r.jina.ai/{URL}"]
-    assert (tmp_path / "pages/index.tsv").read_text().split("\t")[2] == "reading service (jina)"
+    assert (tmp_path / "pages/index.tsv").read_text(encoding="utf-8").split("\t")[2] == "reading service (jina)"
 
 
 @pytest.mark.parametrize("argv, message", [

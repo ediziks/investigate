@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0-preview.12 (2026-12-13)
+
+- Windows: the page reader and the other shipped scripts now run on Windows. The worker that converts a page runs in its own process group there too and is stopped with its child processes when time or memory runs out; saved page files (`--file`) are read; output is written as UTF-8 so non-English pages do not fail on a Windows console.
+- CI: the tests run on Windows as well as Linux and macOS, with Python 3.11 and the latest Python on each; every job stops after 5 minutes at most.
+- README: the optional tools (Python 3.11+, pdftotext, gh, yt-dlp) are now marked as recommended for the best results, with what each one opens; DeepWiki, an Exa key and mcporter are listed as extras.
+- README: on Windows, install Python with the Python install manager, which provides the `python3` command. The plugin as a whole has not been tried in Claude Code on Linux or Windows yet.
+
 ## 1.1.0-preview.11 (2026-12-12)
 
 - Tests and CI: about 1,260 tests of the shipped scripts are now in the repository (`tests/`, run with `python -m pytest`) and run on Linux and macOS on every change, together with a check of the old-Python fallback and strict validation of the plugin and marketplace files. A Windows job shows what still breaks there without failing the run. The saved third-party pages some tests use are not published; those tests skip.

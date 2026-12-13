@@ -26,7 +26,7 @@ class Site:
     """A fake `ask` answering from a fixture file's replies by exact URL; records every URL asked."""
 
     def __init__(self, name, **overrides):
-        self.replies = json.loads(made(f"first_reply/{name}").read_text())["replies"]
+        self.replies = json.loads(made(f"first_reply/{name}").read_text(encoding="utf-8"))["replies"]
         for url, status in overrides.items():
             self.replies[url] = {**self.replies[url], "status": status}
         self.asked = []
