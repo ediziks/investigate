@@ -41,11 +41,11 @@ Restart Claude Code, then run `/investigate:investigate setup`. Setup checks whi
 
 The command reads `/investigate:investigate` because Claude Code names a plugin's skill as `plugin:skill`, and here both are called investigate.
 
-**Needs:** Claude Code. Used daily on macOS. The scripts' tests pass on macOS, Linux and Windows on every change, but the plugin as a whole has not been tried in Claude Code on Linux or Windows yet. On Windows, install Python with the Python install manager (python.org or the Microsoft Store): it provides the `python3` command the plugin calls, which the older python.org installer does not. Python 3.11 or newer for the page reader. The Python that comes with macOS is older: install a newer one, for example `brew install python`. With an older Python the plugin still works and reads pages through a fallback route. The tools below are optional: the plugin works without them.
+**Needs:** Claude Code. Used daily on macOS. The scripts' tests pass on macOS, Linux and Windows on every change, but the plugin as a whole has not been tried in Claude Code on Linux or Windows yet. On Windows, install Python with the Python install manager (python.org or the Microsoft Store): it provides the `python3` command the plugin calls, which the older python.org installer does not. Python 3.9 or newer for the page reader; the `python3` that comes with Apple's developer tools on macOS is enough. With an older Python the plugin still works and reads pages through a fallback route. The tools below are optional: the plugin works without them.
 
 **Recommended for the best results.** Each of these opens a kind of source that is otherwise marked "not checked" or read with tight limits; `setup` offers to install them and asks first:
 
-- Python 3.11 or newer: the full page reader (older Python uses a simpler fallback).
+- Python 3.9 or newer: the full page reader (older Python uses a simpler fallback).
 - `pdftotext` (the poppler package): PDFs such as reports, filings and papers.
 - `gh`, logged in: GitHub issues, pull requests and releases at your own request limit (without it: anonymous, 60 requests an hour).
 - `yt-dlp`: YouTube subtitles.
@@ -207,7 +207,7 @@ A plugin runs on your computer with your permissions, and fake Claude Code plugi
 
 - **What it contains:** one skill (Markdown instructions), Python and shell scripts in `plugins/investigate/skills/investigate/scripts/`, and one remote connector (Exa search). No hooks, no background programs, no compiled files, and nothing is downloaded or run when you install it. After installing, `claude plugin details investigate` lists the same parts.
 - **What it pre-approves:** the skill lets Claude run its own reading and setup scripts without a prompt each time. Anything else, including the reading-service script and every install, asks you first.
-- **Tests:** about 1,450 tests of the scripts run on Linux, macOS and Windows on every change ([CI](https://github.com/ediziks/investigate/actions/workflows/ci.yml)); you can run them yourself with `python -m pytest`.
+- **Tests:** about 1,650 tests of the scripts run on Linux, macOS and Windows on every change ([CI](https://github.com/ediziks/investigate/actions/workflows/ci.yml)); you can run them yourself with `python -m pytest`.
 - **Scans:** GitHub's code scanning (CodeQL) runs on every push. A skill security scanner flags some of the scripts; [Security](SECURITY.md) lists each finding and what the code does.
 
 ## What the plugin runs, sends and fetches

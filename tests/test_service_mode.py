@@ -2,6 +2,7 @@
 explicit choice of the caller, with every check that route has as a fallback; the reader never picks a service by itself.
 (2) The site's own 403 or 429 is a plain refusal by status only when its body is empty or whitespace; any other body is a
 wall (a wall phrase names its kind, else a bot check): fail closed. Hand-made replies, fake openers and routes; no network."""
+from __future__ import annotations
 
 import functools
 

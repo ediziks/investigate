@@ -1,6 +1,7 @@
 """A failed read leaves one row in `index.tsv`: the same 8 columns as a saved reading, the file columns (main file, sha256,
 full file) and the published date empty, the status the NOT CHECKED line as printed. Empty file columns mean "not read".
 The output and exit code stay those of the read; a row that cannot be written changes nothing. No test touches the network."""
+from __future__ import annotations
 
 import importlib.util
 import io

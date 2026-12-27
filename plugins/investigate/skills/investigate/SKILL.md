@@ -5,6 +5,8 @@ when_to_use: Phrases such as "investigate", "research", "deep dive", "in depth",
 argument-hint: "[quick|deep] <question> | setup | report"
 allowed-tools:
   - Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/hn.py *)
+  - Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/thread.py *)
+  - Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/reddit_find.py *)
   - Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/read_url.py *)
   - Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/read_service.py *)
   - Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/read_browser.py *)
@@ -55,7 +57,7 @@ Before each search or page read, name what it would change in the answer: the pa
 ## 3. Gather
 
 - Go where each part's best evidence lives:
-  - experiences and opinions: first-hand threads and write-ups. When a part asks what people experience or think, search the community routes in sources.md that fit the topic (Reddit, HN, the project's issue tracker) before you stop. Reddit needs no login: find and read threads through the Arctic Shift archive, as the Reddit row in sources.md shows. A vendor post or a roundup is not a community source.
+  - experiences and opinions: first-hand threads and write-ups. When a part asks what people experience or think, search the community routes in sources.md that fit the topic (Reddit, HN, the project's issue tracker) before you stop. Reddit needs no login: find threads through the Arctic Shift archive, as the Reddit row in sources.md shows. Read a Reddit or Hacker News thread only with its thread row (`thread.py`), never with curl or a script of your own. Back every share word ("most", "many", "a few", "nobody") with the `--count` line it prints and write "k of N comments". `--count` matches whole words; write `word*` to count word forms (`price*` for "prices"). A vendor post or a roundup is not a community source.
   - problems and risks: the project's issue tracker, release notes (breaking changes), and critical write-ups, not only forums
   - numbers: the primary document (filing, dataset, official page). For an official statistic (inflation, jobs, GDP), that is the latest release of the agency that publishes it; minutes, speeches and articles that quote a figure may carry an estimate or an older value
   - how something works: the official docs, then the user's own data if they allow it
@@ -66,6 +68,7 @@ Before each search or page read, name what it would change in the answer: the pa
 - Take each number, quote and date you cite from the page's own text (`read_url.py`, the page reader in sources.md). A WebFetch summary can drop or alter them. A page's date is its own publication date, not the date it was shared elsewhere.
 - For what a code change did (a pull request, commit, or release), read the merged diff or the current file. Titles and descriptions go stale. Before you call an issue open or unfixed, check its linked pull requests and latest comments.
 - Keep a short note per key claim: link, date, opened or not.
+- The reading scripts save their copies in a `pages` folder inside the current folder. When the current folder is a project or another folder of the user's, add `--dir <work folder>/pages` (the work folder is described in Rules), so nothing lands among their files.
 - Run commands in the foreground. If one times out, retry with a smaller request, then mark that source "not checked".
 - A page you need may refuse automated reads. When `read_url.py`'s `hint:` line begins with `the site answered HTTP 403` or `the site answered HTTP 429` (the reader prints that only when the site sent nothing else; any page it sent counts as a wall), and the page matters to the answer, read it through the reading service: `python3 ${CLAUDE_SKILL_DIR}/scripts/read_service.py "<URL>"`. Use the text only if its status is plain `ok`, and label the source "read through a reading service". Anything else leaves the page "not checked: the site refused automated reads", `ok WITH A WARNING` included (for example a redirect to a login page). Every other case is not a refusal and gets no reading service: a `wall:`, the hint `the page refuses scripts`, any other status, a Reddit page (use the archive route). When the reader reports `wall: bot check` (a bot check or captcha; never a login, consent or paywall wall) on a page that matters to the answer, try it once with a browser: `python3 ${CLAUDE_SKILL_DIR}/scripts/read_browser.py "<URL>"`. Use the text only on plain `ok` and label the source "read with a browser"; anything else, `browser not set up` included, leaves the page "not checked". A wall the browser reports is final for that page: no other try.
 

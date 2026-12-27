@@ -2,6 +2,7 @@
 same wall checks and output as read_url.py, and nothing at all when the user did not set the browser up. A fake browser
 stands in for Playwright (the launcher is a parameter), so the default run has no network and no real browser; one live
 smoke test and one loopback redirect test run only with INVESTIGATE_LIVE_BROWSER=1 after `browser_setup.py`."""
+from __future__ import annotations
 
 import contextlib
 import io
@@ -491,9 +492,7 @@ def test_the_web_socket_guard_closes_a_private_socket():
 def test_first_reply_still_uses_the_shared_check(monkeypatch):
     import importlib
     import sys as _sys
-    tools = str(Path(__file__).parents[1] / "tools")
-    monkeypatch.syspath_prepend(tools)
-    fr = importlib.import_module("first_reply")
+    fr = importlib.import_module("first_reply")  # beside pagelib in the skill's scripts folder
     monkeypatch.setattr(fr, "_resolve", lambda host: ["10.0.0.1"])
     assert fr.private("http://anything.example/") and fr._internal("169.254.169.254") and not fr._internal("93.184.215.14")
     assert _sys.modules["first_reply"] is fr
@@ -608,7 +607,6 @@ def test_the_guard_forwards_plain_http_with_the_path_alone():
     "CONNECT [::1]:443 HTTP/1.1\r\n\r\n",
     "GET http://127.0.0.1:9222/json HTTP/1.1\r\nHost: 127.0.0.1:9222\r\n\r\n",
     "GET http://[::ffff:10.0.0.1]/ HTTP/1.1\r\n\r\n",
-    "CONNECT nowhere.test:443 HTTP/1.1\r\n\r\n",           # no address at all
 ])
 def test_the_guard_refuses_private_and_local_addresses_and_connects_nowhere(head, monkeypatch):
     dns = {"intranet.test": ["10.1.2.3"], "mixed.test": ["93.184.215.14", "127.0.0.1"], "nowhere.test": []}
@@ -622,6 +620,23 @@ def test_the_guard_refuses_private_and_local_addresses_and_connects_nowhere(head
     try:
         assert _ask_raw(guard, head.encode()).startswith(b"HTTP/1.1 403"), head
         assert len(guard.refused) == 1 and connects == []
+    finally:
+        guard.close()
+
+
+def test_a_name_that_does_not_resolve_is_not_loaded_and_does_not_refuse_the_page(monkeypatch):
+    """A tracker the network's DNS blocks has no address: its request fails, nothing connects, and the page it belongs
+    to is not taken for one that reached for a private address."""
+    connects = []
+
+    def no_connect(*a, **k):
+        connects.append(a)
+        raise OSError("blocked in test")
+    monkeypatch.setattr(read_browser.socket, "create_connection", no_connect)
+    guard = read_browser.GuardProxy(check=pagelib.private_url, resolve=lambda host: [], timeout=10)
+    try:
+        assert _ask_raw(guard, b"CONNECT nowhere.test:443 HTTP/1.1\r\n\r\n").startswith(b"HTTP/1.1 403")
+        assert guard.refused == [] and connects == []
     finally:
         guard.close()
 

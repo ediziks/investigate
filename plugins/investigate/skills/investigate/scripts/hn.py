@@ -10,6 +10,7 @@ import datetime
 import html
 import json
 import re
+import socket
 import sys
 import urllib.error
 import urllib.parse
@@ -137,5 +138,5 @@ if __name__ == "__main__":
             pass
     try:
         main()
-    except (urllib.error.URLError, TimeoutError) as e:
+    except (urllib.error.URLError, TimeoutError, socket.timeout) as e:
         sys.exit(f"HN request failed: {e}. Fallback: Exa search with 'news.ycombinator.com' in the query.")

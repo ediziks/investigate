@@ -31,10 +31,10 @@ for t in python3 curl; do
   if has $t; then add $t ok "$(command -v $t)" ""; else add $t missing "" "$(pkg $t)"; fi
 done
 
-# The page reader (read_url.py, first_reply.py) needs Python 3.11 or newer; macOS's own /usr/bin/python3 is older.
+# The page reader (read_url.py, first_reply.py) needs Python 3.9 or newer, the version of macOS's own /usr/bin/python3.
 if has python3; then
   pyv=$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null)
-  # The highest python3.N on PATH with N >= 11 that runs, as the reader's guard finds it (no list of releases to keep
+  # The highest python3.N on PATH with N >= 9 that runs, as the reader's guard finds it (no list of releases to keep
   # up to date; a pyenv shim of a version not selected exits 127 and is skipped); of the same N, the first on PATH.
   cands=""; i=0; oldifs=$IFS; IFS=:
   for d in $PATH; do
@@ -42,25 +42,25 @@ if has python3; then
     for f in "${d:-.}"/python3.[0-9]*; do
       n=${f##*/python3.}
       case $n in ''|*[!0-9]*) continue ;; esac
-      if [ -f "$f" ] && [ -x "$f" ] && [ "$n" -ge 11 ]; then cands="$cands$n $i $f
+      if [ -f "$f" ] && [ -x "$f" ] && [ "$n" -ge 9 ]; then cands="$cands$n $i $f
 "; fi
     done
   done
   IFS=$oldifs
   newer=$(printf '%s' "$cands" | sort -k1,1nr -k2,2n | while read -r n i f; do
-    if "$f" -c 'import sys; sys.exit(sys.version_info < (3, 11))' </dev/null >/dev/null 2>&1; then echo "python3.$n"; break; fi
+    if "$f" -c 'import sys; sys.exit(sys.version_info < (3, 9))' </dev/null >/dev/null 2>&1; then echo "python3.$n"; break; fi
   done)
   case $pm in
     brew) pyfix="brew install python3" ;;
-    apt-get|dnf) pyfix="sudo $pm install python3.11 (or a newer python3.N package; the reader finds it by that name), or a user-level Python without sudo: uv python install 3.12, or pyenv install 3.12 && pyenv global 3.12" ;;
-    *) pyfix="install Python 3.11 or newer as python3.N (the reader finds it by that name), for example with uv python install 3.12, or pyenv install 3.12 && pyenv global 3.12" ;;
+    apt-get|dnf) pyfix="sudo $pm install python3.12 (or a newer python3.N package; the reader finds it by that name), or a user-level Python without sudo: uv python install 3.12, or pyenv install 3.12 && pyenv global 3.12" ;;
+    *) pyfix="install Python 3.9 or newer as python3.N (the reader finds it by that name), for example with uv python install 3.12, or pyenv install 3.12 && pyenv global 3.12" ;;
   esac
-  if python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null; then
+  if python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)' 2>/dev/null; then
     add reader ok "page reader, python3 is $pyv" ""
   elif [ -n "$newer" ]; then
     add reader ok "page reader: python3 is $pyv, the reader hands over to $newer by itself" ""
   else
-    add reader failed "page reader needs Python 3.11 or newer; python3 is ${pyv:-unknown}. Pages are read with the fallback route until then" "$pyfix"
+    add reader failed "page reader needs Python 3.9 or newer; python3 is ${pyv:-unknown}. Pages are read with the fallback route until then" "$pyfix"
   fi
 fi
 

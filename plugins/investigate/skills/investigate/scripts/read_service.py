@@ -15,18 +15,18 @@ Exit codes as read_url.py: 0 a read page; 2 NOT CHECKED or an internal error; 1 
 from __future__ import annotations
 
 # ---- interpreter guard (kept identical in read_url.py, read_service.py, first_reply.py and thread.py; a test compares them)
-# The modules below need Python 3.11 (pyproject: requires-python >= 3.11); macOS's own /usr/bin/python3 is older. This
+# The modules below need Python 3.9 (pyproject: requires-python >= 3.9), the version of macOS's own /usr/bin/python3. This
 # block must itself run on an old interpreter: plain syntax only. It hands the same arguments to a newer interpreter
 # found by name on PATH, once (the environment marker stops a loop), or prints the command's status form and exits 2.
 import sys
 
-if sys.version_info < (3, 11):
+if sys.version_info < (3, 9):
     import os
     import re
 
     import subprocess
 
-    # The highest python3.N on PATH with N of 11 or more that runs (a new release needs no edit here; a pyenv shim of a
+    # The highest python3.N on PATH with N of 9 or more that runs (a new release needs no edit here; a pyenv shim of a
     # version not selected exits 127 and is skipped); of the same N, the first one on PATH.
     _newer, _found = None, []
     if not os.environ.get("INVESTIGATE_READER_REEXEC"):
@@ -38,11 +38,11 @@ if sys.version_info < (3, 11):
             for _name in _names:
                 _m = re.match(r"python3\.([0-9]+)$", _name)
                 _path = os.path.join(_dir or ".", _name)
-                if _m and int(_m.group(1)) >= 11 and os.path.isfile(_path) and os.access(_path, os.X_OK):
+                if _m and int(_m.group(1)) >= 9 and os.path.isfile(_path) and os.access(_path, os.X_OK):
                     _found.append((-int(_m.group(1)), _i, os.path.abspath(_path)))
         for _minor, _i, _path in sorted(_found):
             try:
-                _runs = subprocess.call([_path, "-c", "import sys; sys.exit(sys.version_info < (3, 11))"],
+                _runs = subprocess.call([_path, "-c", "import sys; sys.exit(sys.version_info < (3, 9))"],
                                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                         timeout=20) == 0
             except Exception:
@@ -53,7 +53,7 @@ if sys.version_info < (3, 11):
     if _newer:
         os.environ["INVESTIGATE_READER_REEXEC"] = "1"
         os.execv(_newer, [_newer, os.path.abspath(__file__)] + sys.argv[1:])
-    print("NOT CHECKED: not fetched: this command needs Python 3.11 or newer; this interpreter is %d.%d (%s)"
+    print("NOT CHECKED: not fetched: this command needs Python 3.9 or newer; this interpreter is %d.%d (%s)"
           % (sys.version_info[0], sys.version_info[1], sys.executable))
     sys.exit(2)
 # ---- end of the interpreter guard

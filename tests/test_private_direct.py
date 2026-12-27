@@ -3,6 +3,7 @@ the start, not at any redirect hop, and not when a name that was public at the c
 (the connection goes to the address that was checked). The refusal ends the read: no reading service or archive is asked
 to fetch such an address from outside. Local test servers are reached through the `local_server_ok` fixture (127.0.0.1
 only)."""
+from __future__ import annotations
 
 import socket
 import threading

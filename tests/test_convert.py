@@ -2,6 +2,7 @@
 
 The facts asserted on saved pages come from the J3 benchmark (section 8) and G2's unit-test table; hand-made fixtures in
 `fixtures/made/` hold made-up text only."""
+from __future__ import annotations
 
 import importlib.util
 import io

@@ -2,6 +2,7 @@
 
 Each takes `(f, klass)` like `pagelib._convert`. They stand in for a slow, memory-hungry, crashing or chatty conversion
 without a real hostile page. Hand-made, no third-party text."""
+from __future__ import annotations
 
 import os
 import subprocess

@@ -1,6 +1,7 @@
 """Routes and the chain: which route reads a page is data (`routes.tsv`); a page that refuses a plain script gets copies
 only, never a live service route, whatever table is given. No test touches the network: routes are fakes, saved replies,
 or (for the direct route's own code) a local HTTP server on 127.0.0.1 started inside the test."""
+from __future__ import annotations
 
 import io
 import itertools

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0-preview.15 (2026-12-28)
+
+- Reddit and Hacker News threads have their own reader, `thread.py`. It reads the whole comment tree, saves it, shows each comment's place in the discussion, and counts how many comments use a word, so an answer can say "14 of 212 comments" instead of "many". Reddit links, share links, `redd.it` links and Hacker News links all work.
+- `reddit_find.py` finds Reddit threads: it lists a subreddit's posts of a date range through the Arctic Shift archive and prints the ones whose titles hold your words. The listing is saved, so asking again with other words sends no request. When the archive asks to slow down, both scripts pause instead of asking again. The archive had server trouble in the last week of December; while it is down, answers say "Reddit: not checked".
+- Python 3.9 is enough now, the version of the `python3` that comes with Apple's developer tools on macOS. The scripts needed 3.11 before: on a Mac without a newer Python the reader did not start, and pages were read through the simpler fallback.
+- Browser fallback: a page is no longer refused because one of its trackers is blocked by your network's DNS (an ad blocker or a VPN's filter). A blocked name was taken for a private address. Private and local addresses are still never loaded.
+- Unattended runs (`claude -p`, scripts): a finished answer with sources may end on its closing offer. The stop hook used to take that for a question and made Claude write the answer again. A run that ends on a real question, or without any source link, is still asked once to finish.
+- Page copies stay out of your project: in a project folder the skill now tells the readers to save into a temporary work folder.
+- Tests: about 1,650, now run on Python 3.9 and the latest Python. SECURITY.md: the scanner table is updated for this release.
+
 ## 1.1.0-preview.14 (2026-12-13)
 
 - Unattended runs end with an answer: a stop hook (`stop_guard.py`) asks Claude once to finish when a `claude -p` or scripted run would end with no answer, on a question, or waiting for a background task. It never blocks an interactive chat; `INVESTIGATE_UNATTENDED=0` turns it off.

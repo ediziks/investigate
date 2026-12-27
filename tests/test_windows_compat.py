@@ -1,5 +1,6 @@
 """The reader's Windows paths, tested on any system by switching `read_url.WINDOWS` and removing the Unix-only names
 Windows lacks (signal.SIGHUP, signal.SIGALRM, os.getuid, os.O_NOFOLLOW, os.getpgrp). The real Windows run is CI's."""
+from __future__ import annotations
 
 import os
 import signal
@@ -24,6 +25,17 @@ def test_the_worker_gets_its_own_group_on_each_system(monkeypatch):
     assert read_url._popen_group() == {"start_new_session": True}
     monkeypatch.setattr(read_url, "WINDOWS", True)
     assert set(read_url._popen_group()) == {"creationflags"} and read_url._popen_group()["creationflags"] & 0x200
+
+
+def test_the_worker_gets_the_windows_folder_on_windows_only(monkeypatch):
+    """Found in CI 2026-12-27: without SYSTEMROOT, Python 3.9 on Windows ended at once and every page read said `crash`."""
+    monkeypatch.setenv("PATH", "programs")
+    monkeypatch.setenv("SYSTEMROOT", "C:/Windows")
+    monkeypatch.setenv("SOME_TOKEN", "not for the worker")
+    monkeypatch.setattr(read_url, "WINDOWS", False)
+    assert read_url._child_env() == {"PATH": "programs"}
+    monkeypatch.setattr(read_url, "WINDOWS", True)
+    assert read_url._child_env() == {"PATH": "programs", "SYSTEMROOT": "C:/Windows"}
 
 
 def test_on_windows_the_whole_tree_is_killed_then_the_worker(monkeypatch):

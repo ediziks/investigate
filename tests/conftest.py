@@ -2,6 +2,7 @@
 
 Saved copies of third-party pages are local only (git-ignored in `fixtures/pages/`), so tests that need one skip when it
 is missing; hand-made fixtures are committed in `fixtures/made/` and must exist, so `made` raises instead of skipping."""
+from __future__ import annotations
 
 import hashlib
 from pathlib import Path

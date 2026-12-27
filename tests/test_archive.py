@@ -1,6 +1,7 @@
 """The archive route: the capture list decides between a dated copy, a moved page and a removed page, and `read` follows a
 move to the new address once. No test touches the network: the capture list comes from a fake `get_json` or a fake
 opener, and the one test of the real opener uses a local server on 127.0.0.1 standing in for the archive."""
+from __future__ import annotations
 
 import gzip
 import itertools

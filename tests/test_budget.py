@@ -2,6 +2,7 @@
 limit and the time left, and skips the remaining routes when only a few seconds are left. The service and archive routes
 take a `timeout` too; the archive's covers all of its requests together. Fake routes record the timeout they were given and
 advance a fake clock; no test touches the network."""
+from __future__ import annotations
 
 import json
 import subprocess

@@ -1,0 +1,140 @@
+{
+ "data": [
+  {
+   "kind": "t1",
+   "data": {
+    "id": "c1",
+    "name": "t1_c1",
+    "parent_id": "t3_abc123",
+    "link_id": "t3_abc123",
+    "author": "alpha",
+    "score": 50,
+    "created_utc": 1767607800,
+    "body": "The patch fixed the battery drain for me.",
+    "replies": {
+     "kind": "Listing",
+     "data": {
+      "children": [
+       {
+        "kind": "t1",
+        "data": {
+         "id": "c2",
+         "name": "t1_c2",
+         "parent_id": "t1_c1",
+         "link_id": "t3_abc123",
+         "author": "beta",
+         "score": 10,
+         "created_utc": 1767608100,
+         "body": "Not for me, still broken after the fix.",
+         "replies": {
+          "kind": "Listing",
+          "data": {
+           "children": [
+            {
+             "kind": "t1",
+             "data": {
+              "id": "c3",
+              "name": "t1_c3",
+              "parent_id": "t1_c2",
+              "link_id": "t3_abc123",
+              "author": "op_user",
+              "score": 3,
+              "created_utc": 1767608400,
+              "body": "Which version are you on?",
+              "replies": ""
+             }
+            }
+           ]
+          }
+         }
+        }
+       },
+       {
+        "kind": "t1",
+        "data": {
+         "id": "c4",
+         "name": "t1_c4",
+         "parent_id": "t1_c1",
+         "link_id": "t3_abc123",
+         "author": "[deleted]",
+         "score": 1,
+         "created_utc": 1767608200,
+         "body": "[deleted]",
+         "replies": {
+          "kind": "Listing",
+          "data": {
+           "children": [
+            {
+             "kind": "t1",
+             "data": {
+              "id": "c5",
+              "name": "t1_c5",
+              "parent_id": "t1_c4",
+              "link_id": "t3_abc123",
+              "author": "gamma",
+              "score": 2,
+              "created_utc": 1767608500,
+              "body": "A reply under a deleted comment.",
+              "replies": ""
+             }
+            }
+           ]
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "kind": "t1",
+   "data": {
+    "id": "c6",
+    "name": "t1_c6",
+    "parent_id": "t3_abc123",
+    "link_id": "t3_abc123",
+    "author": "delta",
+    "score": 20,
+    "created_utc": 1767607900,
+    "body": "[removed]",
+    "replies": ""
+   }
+  },
+  {
+   "kind": "t1",
+   "data": {
+    "id": "c7",
+    "name": "t1_c7",
+    "parent_id": "t3_abc123",
+    "link_id": "t3_abc123",
+    "author": "epsilon",
+    "score": 5,
+    "created_utc": 1767608000,
+    "body": "Şimdi İstanbul'da fiyatlar arttı.",
+    "replies": {
+     "kind": "Listing",
+     "data": {
+      "children": [
+       {
+        "kind": "more",
+        "data": {
+         "count": 2,
+         "name": "t1_c8",
+         "id": "c8",
+         "parent_id": "t1_c7",
+         "depth": 1,
+         "children": [
+          "c8",
+          "c9"
+         ]
+        }
+       }
+      ]
+     }
+    }
+   }
+  }
+ ]
+}

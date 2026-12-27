@@ -2,6 +2,7 @@
 something that is not the expected JSON gives no `Converted`; the chain judges that reply as a failed conversion with the
 reason `not fetched: conversion stopped (...)`. The parent survives, no child is left running, no temp file is left.
 Test-only converters (tests/child_converters.py) stand in for hostile pages; one test runs the real worker on a saved page."""
+from __future__ import annotations
 
 import io
 import os
@@ -494,7 +495,8 @@ def test_the_real_worker_gives_what_the_in_process_converter_gives(tmp_path, nam
 def test_a_stopped_conversion_fails_the_route_and_the_chain_goes_on(tmp_path, name, why):
     routes = {"direct": body_route(ARTICLE), "parallel": failing("parallel"), "jina": body_route(ARTICLE, label="jina"),
               "exa": never("exa"), "archive": never("archive")}
-    convert = child(name, tmp_path, seconds=0.5)
+    # only the runaway needs a short limit; the crashing child must have time to start, also on a busy machine
+    convert = child(name, tmp_path, seconds=0.5 if name == "sleeps" else 30)
     got = pagelib.read(URL, routes, convert=lambda f, klass: convert(f, klass) if f.route == "direct" else pagelib._convert(f, klass))
     assert got.tried[0] == ("direct", f"not fetched: conversion stopped ({why})") and got.route == "jina"
     assert routes["parallel"].calls

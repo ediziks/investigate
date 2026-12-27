@@ -2,6 +2,7 @@
 target cleaned of tracking parameters, same page or not). No test touches the network except the one live smoke check,
 which is skipped unless INVESTIGATE_LIVE_SMOKE=1: the replies come from hand-made fixtures (status and headers only) in
 `tests/fixtures/made/first_reply/`, and the real request is tested against a local server on 127.0.0.1."""
+from __future__ import annotations
 
 import io
 import json
@@ -13,10 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 
 from conftest import made
-try:
-    from tools import first_reply as fr  # dev layout: dev/v11/tools
-except ImportError:
-    import first_reply as fr  # public layout: the plugin's scripts folder
+import first_reply as fr  # the skill's scripts folder (dev/v11/skill/scripts here, the plugin's scripts folder in public)
 
 SHARE = "https://www.reddit.com/r/examplesub/s/AbCdEf1234"
 POST = "https://www.reddit.com/r/examplesub/comments/1x2y3z4/a_made_up_title/"

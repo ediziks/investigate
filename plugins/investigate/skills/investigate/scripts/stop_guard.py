@@ -2,8 +2,9 @@
 
 Claude Code runs this when Claude is about to stop and passes the Stop hook input as JSON on stdin. It blocks the stop
 (once) only when nobody is there to see a later result or answer a question, and the run would end without an answer:
-a background task is still running, the last message is empty or very short, or it waits for something to finish or
-ends on a question.
+a background task is still running, the last message is empty or very short, it waits for something to finish, it
+asks the user to choose, or it carries no link at all (an answer has its sources). A sourced answer may end on the
+skill's closing offer.
 
 Unattended means: the environment variable INVESTIGATE_UNATTENDED=1, or a session transcript written by a headless run
 (`claude -p`, whose transcript lines carry "entrypoint":"sdk-cli"). INVESTIGATE_UNATTENDED=0 means attended. When it
@@ -29,6 +30,15 @@ WAITING = re.compile(
     r"|bitince|bittiğinde|tamamlanınca|tamamlandığında|haber vereceğim|haber verecek|bildirecek|geri döneceğim"
     r"|kontrol edeceğim|sonra bakacağım|bekliyorum|indirme (bitince|tamamlanınca)",
     re.IGNORECASE)
+
+# The reply waits for the user to choose before it answers. An offer after the answer ("Want me to go through
+# those?") is not in this list.
+CHOICE = re.compile(
+    r"tell me which|let me know which|which (one |option |of (these|them) )?(do|would) you (want|prefer|like)"
+    r"|reply with|if you (don.t|do not) reply|pick (one|an option)"
+    r"|hangisini (istersin|istersiniz|tercih)|seçiminizi|birini seç",
+    re.IGNORECASE)
+LINK = re.compile(r"https?://", re.IGNORECASE)
 
 REASON = (
     "This run is unattended: nobody is there to see a later result or to answer a question, and the run ends when you "
@@ -86,9 +96,12 @@ def why_block(data):
     last = tail.split("\n\n")[-1]
     if WAITING.search(last):
         return "waiting"
-    if last.rstrip("*_ )\"'").endswith(("?", "؟")):
-        return "question"
-    return None
+    if CHOICE.search(tail):
+        return "choice"
+    if not LINK.search(msg):
+        # an investigate answer carries its sources; a reply with no link at all is a question, a plan or a refusal
+        return "no sources"
+    return None  # a sourced answer may end on the skill's closing offer ("Want the details on X?")
 
 
 def main():

@@ -2,6 +2,7 @@
 a marker line, and saves two copies with an index row. Called through `read_url.main(argv, routes=..., now=..., out=...)`
 with fake routes and saved pages; conversion runs in the real child process unless a test passes another converter. No test
 touches the network."""
+from __future__ import annotations
 
 import io
 import json

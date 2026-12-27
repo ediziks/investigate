@@ -45,7 +45,7 @@ import zlib
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Optional, Tuple
 
 from pageconv import NEXT_PAGE_NOTE, Converted, html_to_text, pdf_to_text, sheet_to_text
 
@@ -1317,10 +1317,10 @@ def _fetch(target: str, accept: str, route: str, timeout: float, opener: Opener,
         if raw is None:
             return marked
         return _reply(url, e.code, e.headers or {}, raw, route)
-    except TimeoutError:
+    except (TimeoutError, socket.timeout):  # two types until Python 3.10
         return _no_reply(page_url or target, route, "timeout")
     except urllib.error.URLError as e:
-        if isinstance(e.reason, TimeoutError):
+        if isinstance(e.reason, (TimeoutError, socket.timeout)):
             return _no_reply(page_url or target, route, "timeout")
         return _no_reply(page_url or target, route, f"network error: {type(e.reason).__name__}")
     except Exception as e:  # any other fault of the connection: a failed route, never an exception
@@ -1995,7 +1995,7 @@ def _convert(f: Fetched, klass: str) -> Converted | None:
     return html_to_text(text, f.url) if klass == "html" else Converted(text, text)
 
 
-Attempt = tuple[Fetched | None, str, Converted | None, Verdict]
+Attempt = Tuple[Optional[Fetched], str, Optional[Converted], Verdict]  # typing names: this line runs on Python 3.9
 _UNCHECKED = "not fetched: reply could not be checked"  # the class or the check raised: `read` treats it as a refusal
 
 

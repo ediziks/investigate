@@ -21,7 +21,7 @@ One optional route that you set up yourself is different, and setup tells you so
 
 ## What stays on your machine
 
-Pages the reader saved, its index of reads, and any report you build. They are plain files in the folder you worked in. A deep run also keeps its notes in a folder under `~/research/`. Delete them whenever you like.
+Pages and discussion threads the readers saved, their index of reads, and any report you build. They are plain files in the folder you worked in, or in a temporary work folder when you worked in a project. A deep run also keeps its notes in a folder under `~/research/`. Delete them whenever you like.
 
 ## Reports
 

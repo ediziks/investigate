@@ -3,6 +3,7 @@
 A wrong date is worse than no date, so the checks below are as much about what is NOT taken (a crawl time, a relative time,
 a date in the future, a date in the prose, an ambiguous numeric date) as about what is. Saved pages are the truth for the
 dates they state; hand-made pages are inline strings of made-up text."""
+from __future__ import annotations
 
 import copy
 import subprocess

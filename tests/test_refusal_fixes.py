@@ -2,6 +2,7 @@
 the reader never uses a reading service after a refusal on its own; only an explicit service read does, and that read
 is its own command (`read_service.py`), kept out of the skill's pre-approved tools so the user is asked first.
 Fake openers and routes only; no network."""
+from __future__ import annotations
 
 import functools
 import io

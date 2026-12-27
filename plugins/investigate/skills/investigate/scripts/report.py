@@ -84,7 +84,7 @@ def os_name() -> str:
 
 
 def newest_python3(path: str | None = None) -> str | None:
-    """The highest python3.N on PATH with N of 11 or more that runs (the first on PATH of the same N), as the reader's
+    """The highest python3.N on PATH with N of 9 or more that runs (the first on PATH of the same N), as the reader's
     interpreter guard finds it (read_url.py): no fixed list of releases, and a pyenv shim of a version not selected
     (it exits 127) is skipped."""
     found = []
@@ -96,11 +96,11 @@ def newest_python3(path: str | None = None) -> str | None:
         for name in names:
             m = re.match(r"python3\.([0-9]+)$", name)
             full = os.path.join(folder or ".", name)
-            if m and int(m.group(1)) >= 11 and os.path.isfile(full) and os.access(full, os.X_OK):
+            if m and int(m.group(1)) >= 9 and os.path.isfile(full) and os.access(full, os.X_OK):
                 found.append((-int(m.group(1)), i, os.path.abspath(full)))
     for _, _, full in sorted(found):
         try:
-            if subprocess.call([full, "-c", "import sys; sys.exit(sys.version_info < (3, 11))"], stdin=subprocess.DEVNULL,
+            if subprocess.call([full, "-c", "import sys; sys.exit(sys.version_info < (3, 9))"], stdin=subprocess.DEVNULL,
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20) == 0:
                 return full
         except Exception:
@@ -108,14 +108,14 @@ def newest_python3(path: str | None = None) -> str | None:
     return None
 
 
-def has_python311() -> bool:
-    if sys.version_info >= (3, 11):
+def has_reader_python() -> bool:
+    if sys.version_info >= (3, 9):
         return True
     return newest_python3() is not None
 
 
 def tools_line() -> str:
-    found = [("python3.11+", has_python311())] + [(name, bool(shutil.which(name))) for name in TOOLS]
+    found = [("python3.9+", has_reader_python())] + [(name, bool(shutil.which(name))) for name in TOOLS]
     return ", ".join(f"{name} {'yes' if ok else 'no'}" for name, ok in found)
 
 

@@ -1,0 +1,72 @@
+{
+ "100": {
+  "id": 100,
+  "type": "story",
+  "by": "pg",
+  "time": 1767607200,
+  "title": "A made-up story",
+  "score": 50,
+  "descendants": 6,
+  "kids": [
+   101,
+   102,
+   103
+  ],
+  "text": "<p>Made-up &amp; plain</p>"
+ },
+ "101": {
+  "id": 101,
+  "type": "comment",
+  "by": "a",
+  "time": 1767607260,
+  "parent": 100,
+  "text": "First <i>reply</i> &amp; best<p>second paragraph",
+  "kids": [
+   104,
+   105
+  ]
+ },
+ "104": {
+  "id": 104,
+  "type": "comment",
+  "by": "b",
+  "time": 1767607320,
+  "parent": 101,
+  "text": "Reply one, about the fee."
+ },
+ "105": {
+  "id": 105,
+  "type": "comment",
+  "deleted": true,
+  "time": 1767607330,
+  "parent": 101,
+  "kids": [
+   106
+  ]
+ },
+ "106": {
+  "id": 106,
+  "type": "comment",
+  "by": "c",
+  "time": 1767607340,
+  "parent": 105,
+  "text": "Under a deleted comment."
+ },
+ "102": {
+  "id": 102,
+  "type": "comment",
+  "by": "d",
+  "time": 1767607230,
+  "parent": 100,
+  "text": "Dead text.",
+  "dead": true
+ },
+ "103": {
+  "id": 103,
+  "type": "comment",
+  "by": "e",
+  "time": 1767607220,
+  "parent": 100,
+  "text": "Third, the fee is too high."
+ }
+}

@@ -1,0 +1,15 @@
+{
+ "data": [
+  {
+   "id": "abc123",
+   "title": "A made-up thread",
+   "author": "op_user",
+   "created_utc": 1767607200,
+   "score": 120,
+   "num_comments": 9,
+   "selftext": "A made-up post body.",
+   "subreddit": "example",
+   "permalink": "/r/example/comments/abc123/a_made_up_thread/"
+  }
+ ]
+}
